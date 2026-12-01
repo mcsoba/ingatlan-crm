@@ -79,7 +79,7 @@ export default async function FinanceSchedulesPage({
                   { label: "Cég", className: "px-2 py-2 font-medium" },
                   { label: "Gyakoriság", className: "px-2 py-2 font-medium" },
                   { label: "Következő kiállítás", className: "px-2 py-2 font-medium" },
-                  { label: "Bruttó", className: "px-2 py-2 text-right font-medium" },
+                  { label: "Bruttó", className: "px-2 py-2 text-right font-medium", money: true },
                   { label: "Állapot", className: "px-4 py-2 text-right font-medium" },
                 ]}
                 rows={g.rows.map((s) => {
@@ -87,6 +87,7 @@ export default async function FinanceSchedulesPage({
                     const { gross } = computeGross(Number(s.net_amount), s.vat_rate === null ? null : Number(s.vat_rate), s.currency);
                     return {
                       key: s.id,
+                      currency: s.currency,
                       values: [
                         s.counterparty_name,
                         s.description,

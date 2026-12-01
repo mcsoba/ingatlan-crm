@@ -230,7 +230,7 @@ export default async function ExpensesPage({
               { label: "Kategória", className: "px-2 py-2 font-medium" },
               { label: "Mód", className: "px-2 py-2 font-medium" },
               { label: "Blokk", className: "px-2 py-2 font-medium" },
-              { label: "Összeg", className: "px-4 py-2 text-right font-medium" },
+              { label: "Összeg", className: "px-4 py-2 text-right font-medium", money: true },
               { label: "", className: "w-8", sortable: false },
             ]}
             rows={expenses.map((e) => {
@@ -238,6 +238,7 @@ export default async function ExpensesPage({
                 const count = receiptCount.get(e.id) ?? 0;
                 return {
                   key: e.id,
+                  currency: e.currency,
                   values: [
                     e.issue_date,
                     e.description,

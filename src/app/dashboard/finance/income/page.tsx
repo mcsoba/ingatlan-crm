@@ -200,7 +200,7 @@ export default async function IncomePage({
               { label: "Cég", className: "px-2 py-2 font-medium" },
               { label: "Kategória", className: "px-2 py-2 font-medium" },
               { label: "Állapot", className: "px-2 py-2 font-medium", kind: "text" },
-              { label: "Összeg", className: "px-4 py-2 text-right font-medium" },
+              { label: "Összeg", className: "px-4 py-2 text-right font-medium", money: true },
               { label: "", className: "w-8", sortable: false },
             ]}
             rows={items.map((i) => {
@@ -208,6 +208,7 @@ export default async function IncomePage({
                 const late = !i.paid_date && !i.is_planned && i.due_date && i.due_date < today;
                 return {
                   key: i.id,
+                  currency: i.currency,
                   values: [
                     i.issue_date,
                     i.counterparty_name,

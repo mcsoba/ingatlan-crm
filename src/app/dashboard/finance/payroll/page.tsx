@@ -342,8 +342,8 @@ export default async function PayrollPage({
             className="w-full min-w-[620px] text-sm"
             columns={[
               { label: "Szállás / bérbeadó", className: "px-4 py-2 font-medium" },
-              { label: "Bérleti díj (bruttó)", className: "px-2 py-2 text-right font-medium" },
-              { label: "Levont SZJA", className: "px-2 py-2 text-right font-medium" },
+              { label: "Bérleti díj (bruttó)", className: "px-2 py-2 text-right font-medium", money: true },
+              { label: "Levont SZJA", className: "px-2 py-2 text-right font-medium", money: true },
               { label: "Bérbeadónak kifizetve", className: "px-4 py-2 font-medium" },
             ]}
             footer={
@@ -358,6 +358,7 @@ export default async function PayrollPage({
             }
             rows={szjaThisMonth.map((r) => ({
               key: r.id,
+              currency: r.currency,
               values: [r.place, Number(r.gross_amount), r.szja, r.paid_date],
               node: (
                 <tr className="border-b border-border-subtle last:border-0">

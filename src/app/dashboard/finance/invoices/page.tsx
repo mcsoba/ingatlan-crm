@@ -245,7 +245,7 @@ export default async function FinanceInvoicesPage({
               { label: "Kifizetve", className: "px-2 py-2 font-medium" },
               { label: "Bank könyv.", className: "px-2 py-2 font-medium" },
               { label: "Mód", className: "px-2 py-2 font-medium" },
-              { label: "Bruttó", className: "px-3 py-2 text-right font-medium" },
+              { label: "Bruttó", className: "px-3 py-2 text-right font-medium", money: true },
               { label: "", className: "w-8", sortable: false },
             ]}
             footer={
@@ -266,6 +266,7 @@ export default async function FinanceInvoicesPage({
                 const href = `/dashboard/finance/invoices/${inv.id}?back=${encodeURIComponent(listPath)}`;
                 return {
                   key: inv.id,
+                  currency: inv.currency,
                   values: [
                     statusLabel(status, inv.direction),
                     inv.invoice_number,

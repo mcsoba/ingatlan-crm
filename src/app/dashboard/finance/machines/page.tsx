@@ -232,13 +232,14 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
                 { label: "Partner · tartalom", className: "px-2 py-1.5 font-medium" },
                 { label: "Állapot", className: "px-2 py-1.5 font-medium" },
                 { label: "Irány", className: "px-2 py-1.5 font-medium" },
-                { label: "Nettó", className: "px-4 py-1.5 text-right font-medium" },
+                { label: "Nettó", className: "px-4 py-1.5 text-right font-medium", money: true },
                 { label: "", className: "w-8", sortable: false },
               ]}
               rows={rows.map((r) => {
                 const status = invoiceStatus(r, today, extras);
                 return {
                   key: r.id,
+                  currency: r.currency,
                   values: [r.issue_date, r.counterparty_name, statusLabel(status, r.direction), r.direction === "out" ? "bevétel" : "költség", r.direction === "out" ? net(r) : -net(r), null],
                   node: (
                     <tr className="border-t border-border-subtle hover:bg-background/60">
@@ -254,7 +255,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
                       </td>
                       <td className="px-2 py-1.5 text-xs text-muted">{r.direction === "out" ? "bevétel" : "költség"}</td>
                       <td className={`whitespace-nowrap px-4 py-1.5 text-right tabular-nums ${r.direction === "out" && net(r) > 0 ? "text-success" : ""}`}>
-                        {formatSignedMoney(r.direction === "out" ? net(r) : -net(r))} <span className="text-xs text-muted">nettó</span>
+                        {formatSignedMoney(r.direction === "out" ? net(r) : -net(r), r.currency)} <span className="text-xs text-muted">nettó</span>
                       </td>
                       <td className="w-8 px-2 py-1.5 text-right">
                         <RowDelete id={r.id} action={deleteInvoiceRow} />

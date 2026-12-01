@@ -15,6 +15,8 @@ export type SortColumn = {
   kind?: SortKind | SortKind[];
   /** false = a fejléc nem kattintható (pl. kuka-oszlop). */
   sortable?: boolean;
+  /** Pénzösszeg-oszlop: a devizák nem keverednek — elöl a forint, utána az euró, mindkettő a saját sorrendjében. */
+  money?: boolean;
   title?: string;
 };
 
@@ -24,6 +26,8 @@ export type SortRow = {
   values: (SortValue | SortValue[])[];
   /** A teljes <tr> — a szerveren renderelve. */
   node: ReactNode;
+  /** A sor devizája (a money oszlopok rendezéséhez); alapból forint. */
+  currency?: string;
 };
 
 type SortState = { col: number; part: number; dir: "asc" | "desc" };
@@ -77,6 +81,7 @@ export function SortableTable({
     if (!sort) return rows;
     const { col, part, dir } = sort;
     const kind = kindOf(col, part);
+    const money = columns[col].money === true;
     const sign = dir === "asc" ? 1 : -1;
     return rows
       .map((r, i) => ({ r, i }))
@@ -86,6 +91,11 @@ export function SortableTable({
         const ea = va == null || va === "";
         const eb = vb == null || vb === "";
         if (ea || eb) return ea === eb ? a.i - b.i : ea ? 1 : -1;
+        if (money) {
+          const ca = a.r.currency ?? "HUF";
+          const cb = b.r.currency ?? "HUF";
+          if (ca !== cb) return ca === "HUF" ? -1 : cb === "HUF" ? 1 : ca < cb ? -1 : 1;
+        }
         let c: number;
         if (kind === "num") c = Number(va) - Number(vb);
         else if (kind === "date") c = String(va) < String(vb) ? -1 : String(va) > String(vb) ? 1 : 0;
