@@ -53,6 +53,52 @@ export async function createCashTransfer(formData: FormData) {
   revalidate();
 }
 
+/**
+ * Kp felvétel a bankból / kp befizetés a bankba — „Készpénz felvétel / befizetés” kategóriájú
+ * pénzügyi tétel a kezelőhöz rendelve. Nem bevétel / költség (belső átvezetés), de a Kiadások
+ * listában, a Havi pénzmozgásban és a Pénztárban is látszik.
+ */
+export async function createCashBankMove(formData: FormData) {
+  const profile = await requireOwnerOrAdmin();
+  const companyId = String(formData.get("company_id") ?? "");
+  const personId = String(formData.get("person_id") ?? "") || null;
+  const kind = String(formData.get("kind") ?? "") === "deposit" ? "deposit" : "withdrawal";
+  const rawDate = String(formData.get("move_date") ?? "");
+  const amount = parseAmount(formData.get("amount"));
+  if (!UUID_RE.test(companyId)) throw new Error("Válaszd ki a céget");
+  if (personId && !UUID_RE.test(personId)) throw new Error("Érvénytelen személy");
+  if (amount === null || amount <= 0) throw new Error("Add meg az összeget");
+  const moveDate = DATE_RE.test(rawDate) ? rawDate : todayIso();
+  const gross = roundMoney(amount, "HUF");
+  const supabase = await createClient();
+  const { error } = await supabase.from("finance_invoices").insert({
+    agency_id: profile.agency_id,
+    company_id: companyId,
+    direction: kind === "withdrawal" ? "in" : "out",
+    doc_type: "none",
+    category: "cash",
+    is_planned: false,
+    counterparty_name: "Bank",
+    description: kind === "withdrawal" ? "Kp felvétel" : "Kp befizetés a bankba",
+    issue_date: moveDate,
+    fulfillment_date: moveDate,
+    due_date: moveDate,
+    paid_date: moveDate,
+    paid_amount: gross,
+    payment_method: "cash",
+    currency: "HUF",
+    net_amount: gross,
+    vat_rate: null,
+    vat_amount: 0,
+    gross_amount: gross,
+    notes: String(formData.get("note") ?? "").trim() || null,
+    cash_person_id: personId,
+  });
+  if (error) throw error;
+  revalidate();
+  revalidatePath("/dashboard");
+}
+
 export async function deleteCashTransfer(id: string) {
   await requireOwnerOrAdmin();
   if (!UUID_RE.test(id)) return;

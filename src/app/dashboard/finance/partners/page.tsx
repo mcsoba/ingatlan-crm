@@ -8,6 +8,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { inputClass } from "@/components/ui/styles";
 import { MigrationNotice, isMissingTable } from "../migration-notice";
+import { SortableTable } from "@/components/ui/sortable-table";
 import { PARTNER_KIND_LABELS, PARTNER_SELECT, type PartnerRow } from "@/lib/finance";
 
 const ROLE_FILTERS = [
@@ -75,19 +76,26 @@ export default async function PartnersPage({
         />
       ) : (
         <Card className="overflow-x-auto p-0">
-          <table className="w-full min-w-[760px] text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-xs text-muted">
-                <th className="px-4 py-2 font-medium">Név</th>
-                <th className="px-2 py-2 font-medium">Szerepe</th>
-                <th className="px-2 py-2 font-medium">Adószám</th>
-                <th className="px-2 py-2 font-medium">Kapcsolattartó</th>
-                <th className="px-4 py-2 text-right font-medium">Szállás</th>
-              </tr>
-            </thead>
-            <tbody>
-              {partners.map((p) => (
-                <tr key={p.id} className="border-b border-border-subtle last:border-0 hover:bg-background/60">
+          <SortableTable
+            className="w-full min-w-[760px] text-sm"
+            columns={[
+              { label: "Név", className: "px-4 py-2 font-medium" },
+              { label: "Szerepe", className: "px-2 py-2 font-medium" },
+              { label: "Adószám", className: "px-2 py-2 font-medium" },
+              { label: "Kapcsolattartó", className: "px-2 py-2 font-medium" },
+              { label: "Szállás", className: "px-4 py-2 text-right font-medium" },
+            ]}
+            rows={partners.map((p) => ({
+              key: p.id,
+              values: [
+                p.name,
+                [p.is_landlord && "Bérbeadó", p.is_tenant && "Bérlő"].filter(Boolean).join(", "),
+                p.tax_number,
+                p.contact_name,
+                lodgingCount.get(p.id) ?? 0,
+              ],
+              node: (
+                <tr className="border-b border-border-subtle last:border-0 hover:bg-background/60">
                   <td className="px-4 py-2">
                     <Link href={`/dashboard/finance/partners/${p.id}`} className="font-medium text-foreground hover:underline">
                       {p.name}
@@ -110,9 +118,9 @@ export default async function PartnersPage({
                   </td>
                   <td className="px-4 py-2 text-right tabular-nums">{lodgingCount.get(p.id) ?? 0}</td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              ),
+            }))}
+          />
         </Card>
       )}
     </div>

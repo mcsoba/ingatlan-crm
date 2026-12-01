@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getSelectedCompanyId, listCompanies } from "@/lib/companies";
 import { savePayrollMonth } from "../payroll-actions";
 import { MigrationNotice, isMissingTable } from "../migration-notice";
+import { SortableTable } from "@/components/ui/sortable-table";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -337,18 +338,29 @@ export default async function PayrollPage({
         {szjaThisMonth.length === 0 ? (
           <p className="px-4 py-4 text-sm text-muted">Erre a hónapra nincs SZJA-levonásos bérleti díj ennél a cégnél.</p>
         ) : (
-          <table className="w-full min-w-[620px] text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-xs text-muted">
-                <th className="px-4 py-2 font-medium">Szállás / bérbeadó</th>
-                <th className="px-2 py-2 text-right font-medium">Bérleti díj (bruttó)</th>
-                <th className="px-2 py-2 text-right font-medium">Levont SZJA</th>
-                <th className="px-4 py-2 font-medium">Bérbeadónak kifizetve</th>
-              </tr>
-            </thead>
-            <tbody>
-              {szjaThisMonth.map((r) => (
-                <tr key={r.id} className="border-b border-border-subtle last:border-0">
+          <SortableTable
+            className="w-full min-w-[620px] text-sm"
+            columns={[
+              { label: "Szállás / bérbeadó", className: "px-4 py-2 font-medium" },
+              { label: "Bérleti díj (bruttó)", className: "px-2 py-2 text-right font-medium" },
+              { label: "Levont SZJA", className: "px-2 py-2 text-right font-medium" },
+              { label: "Bérbeadónak kifizetve", className: "px-4 py-2 font-medium" },
+            ]}
+            footer={
+              <tfoot>
+                <tr className="bg-background/60 font-semibold">
+                  <td className="px-4 py-2">Összesen</td>
+                  <td className="px-2 py-2 text-right tabular-nums">{formatMoney(szjaThisMonth.reduce((s, r) => s + Number(r.gross_amount), 0))}</td>
+                  <td className="px-2 py-2 text-right tabular-nums">{formatMoney(rentSzjaTotal)}</td>
+                  <td />
+                </tr>
+              </tfoot>
+            }
+            rows={szjaThisMonth.map((r) => ({
+              key: r.id,
+              values: [r.place, Number(r.gross_amount), r.szja, r.paid_date],
+              node: (
+                <tr className="border-b border-border-subtle last:border-0">
                   <td className="px-4 py-2">
                     <Link href={`/dashboard/finance/invoices/${r.id}`} className="text-foreground hover:underline">
                       {r.place}
@@ -359,15 +371,9 @@ export default async function PayrollPage({
                   <td className="px-2 py-2 text-right font-medium tabular-nums">{formatMoney(r.szja, r.currency)}</td>
                   <td className="px-4 py-2 text-xs">{r.paid_date ? formatDate(r.paid_date) : <span className="text-warning">még nem</span>}</td>
                 </tr>
-              ))}
-              <tr className="bg-background/60 font-semibold">
-                <td className="px-4 py-2">Összesen</td>
-                <td className="px-2 py-2 text-right tabular-nums">{formatMoney(szjaThisMonth.reduce((s, r) => s + Number(r.gross_amount), 0))}</td>
-                <td className="px-2 py-2 text-right tabular-nums">{formatMoney(rentSzjaTotal)}</td>
-                <td />
-              </tr>
-            </tbody>
-          </table>
+              ),
+            }))}
+          />
         )}
       </Card>
 

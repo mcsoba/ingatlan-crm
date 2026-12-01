@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { Trash2, UserPlus } from "lucide-react";
-import { addCashPerson, assignCashPerson, createCashTransfer, deleteCashTransfer } from "../cash-actions";
+import { addCashPerson, assignCashPerson, createCashBankMove, createCashTransfer, deleteCashTransfer } from "../cash-actions";
 import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/styles";
 import { formatDate, formatMoney } from "@/lib/finance";
@@ -132,6 +132,73 @@ export function TransferDelete({ id }: { id: string }) {
         Nem
       </button>
     </span>
+  );
+}
+
+/** Kp felvétel a bankból / befizetés a bankba — a kezelőhöz rendelve. */
+export function BankMoveForm({ companyId, people, today }: { companyId: string; people: Person[]; today: string }) {
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+  return (
+    <div className="flex flex-col gap-2">
+      <form
+        className="grid gap-2 sm:grid-cols-2 lg:grid-cols-6"
+        action={(fd) =>
+          startTransition(async () => {
+            setError(null);
+            setSaved(null);
+            try {
+              await createCashBankMove(fd);
+              setSaved(fd.get("kind") === "deposit" ? "Befizetés rögzítve" : "Felvétel rögzítve");
+            } catch (e) {
+              setError(e instanceof Error ? e.message : "Nem sikerült");
+            }
+          })
+        }
+      >
+        <input type="hidden" name="company_id" value={companyId} />
+        <label className="flex flex-col gap-1 text-xs text-muted">
+          Mi történt?
+          <select name="kind" defaultValue="withdrawal" className={inputClass}>
+            <option value="withdrawal">Kp felvétel a bankból</option>
+            <option value="deposit">Kp befizetés a bankba</option>
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-xs text-muted">
+          Ki vette fel / fizette be?
+          <select name="person_id" defaultValue={people[0]?.id ?? ""} className={inputClass}>
+            <option value="">— nincs megadva —</option>
+            {people.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-xs text-muted">
+          Összeg (Ft)
+          <input name="amount" inputMode="decimal" required placeholder="0" className={inputClass} />
+        </label>
+        <label className="flex flex-col gap-1 text-xs text-muted">
+          Dátum
+          <input type="date" name="move_date" defaultValue={today} className={inputClass} />
+        </label>
+        <label className="flex flex-col gap-1 text-xs text-muted">
+          Megjegyzés
+          <input name="note" placeholder="pl. bérekre" className={inputClass} />
+        </label>
+        <div className="flex items-end">
+          <Button type="submit" disabled={isPending} className="w-full">
+            {isPending ? "Mentés…" : "Rögzítés"}
+          </Button>
+        </div>
+      </form>
+      <div className="flex flex-wrap items-center gap-2">
+        <ErrorText error={error} />
+        {saved && <span className="text-xs text-success">{saved}</span>}
+      </div>
+    </div>
   );
 }
 

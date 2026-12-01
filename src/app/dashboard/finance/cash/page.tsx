@@ -6,7 +6,8 @@ import { getSelectedCompanyId, listCompanies } from "@/lib/companies";
 import { CASH_INVOICE_SELECT, CASH_KIND_LABELS, cashBalances, cashEffect, type CashInvoice, type CashTransfer } from "@/lib/finance-cash";
 import { addMonths, daysInMonth, formatDate, formatMoney, todayIso } from "@/lib/finance";
 import { MigrationNotice, isMissingTable } from "../migration-notice";
-import { PersonSelect, TransferDelete, TransferForm, UnassignedPanel, type UnassignedRow } from "./cash-client";
+import { BankMoveForm, PersonSelect, TransferDelete, TransferForm, UnassignedPanel, type UnassignedRow } from "./cash-client";
+import { SortableTable } from "@/components/ui/sortable-table";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -184,6 +185,11 @@ export default async function CashPage({
       )}
 
       <Card className="flex flex-col gap-3 p-4">
+        <h2 className="text-sm font-semibold">Kp felvétel / befizetés</h2>
+        <BankMoveForm companyId={companyId} people={activePeople} today={today} />
+      </Card>
+
+      <Card className="flex flex-col gap-3 p-4">
         <h2 className="text-sm font-semibold">Készpénz átadása</h2>
         <TransferForm companyId={companyId} people={activePeople} today={today} />
       </Card>
@@ -208,19 +214,20 @@ export default async function CashPage({
         <EmptyState icon={Wallet} title="Ebben a hónapban nincs hozzárendelt készpénzmozgás" />
       ) : (
         <Card className="overflow-x-auto p-0">
-          <table className="w-full min-w-[640px] text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-xs text-muted">
-                <th className="px-4 py-2 font-medium">Dátum</th>
-                <th className="px-2 py-2 font-medium">Mi</th>
-                <th className="px-2 py-2 font-medium">Kinél</th>
-                <th className="px-4 py-2 text-right font-medium">Összeg</th>
-                <th className="w-8" />
-              </tr>
-            </thead>
-            <tbody>
-              {moves.map((mv) => (
-                <tr key={mv.key} className="border-b border-border-subtle last:border-0 hover:bg-background/60">
+          <SortableTable
+            className="w-full min-w-[640px] text-sm"
+            columns={[
+              { label: "Dátum", className: "px-4 py-2 font-medium" },
+              { label: "Mi", className: "px-2 py-2 font-medium" },
+              { label: "Kinél", className: "px-2 py-2 font-medium" },
+              { label: "Összeg", className: "px-4 py-2 text-right font-medium" },
+              { label: "", className: "w-8", sortable: false },
+            ]}
+            rows={moves.map((mv) => ({
+              key: mv.key,
+              values: [mv.date, mv.title, mv.personId ? nameOf.get(mv.personId) : null, mv.amount, null],
+              node: (
+                <tr className="border-b border-border-subtle last:border-0 hover:bg-background/60">
                   <td className="whitespace-nowrap px-4 py-2 tabular-nums">{formatDate(mv.date)}</td>
                   <td className="px-2 py-2">
                     {mv.invoiceId ? (
@@ -241,9 +248,9 @@ export default async function CashPage({
                   </td>
                   <td className="px-2 py-2 text-right">{mv.transferId && <TransferDelete id={mv.transferId} />}</td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              ),
+            }))}
+          />
         </Card>
       )}
     </div>

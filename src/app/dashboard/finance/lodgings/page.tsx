@@ -12,6 +12,7 @@ import { MigrationNotice, isMissingTable } from "../migration-notice";
 import { loadLodgingParties } from "../data";
 import { deleteLodgingRow } from "../partner-actions";
 import { RowDelete } from "../row-delete";
+import { SortableTable } from "@/components/ui/sortable-table";
 import { LODGING_SELECT, daysUntil, formatDate, formatMoney, monthlyEquivalent, todayIso, type LodgingRow } from "@/lib/finance";
 
 function EndBadge({ end, today }: { end: string | null; today: string }) {
@@ -125,29 +126,59 @@ export default async function LodgingsPage({
         />
       ) : (
         <Card className="overflow-x-auto p-0">
-          <table className="w-full min-w-[1200px] text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-xs text-muted">
-                <th className="px-4 py-2 font-medium">Cím</th>
-                <th className="px-2 py-2 font-medium">Bérbeadó · díj / hó</th>
-                <th className="px-2 py-2 font-medium">Adóaz. · bankszámla</th>
-                <th className="px-2 py-2 font-medium">Bérlő · díj / hó</th>
-                <th className="px-2 py-2 font-medium">Bérlő adószáma</th>
-                <th className="px-2 py-2 text-right font-medium">Kaució (fizettünk / kaptunk)</th>
-                <th className="px-2 py-2 text-right font-medium">Különbözet / hó</th>
-                <th className="px-2 py-2 text-right font-medium">Fő / férőhely</th>
-                <th className="px-4 py-2 font-medium">Bérlés vége</th>
-                <th className="w-8" />
-              </tr>
-            </thead>
-            <tbody>
-              {lodgings.map((l) => {
+          <SortableTable
+            className="w-full min-w-[1200px] text-sm"
+            columns={[
+              { label: "Cím", className: "px-4 py-2 font-medium" },
+              { label: ["Bérbeadó", "díj / hó"], className: "px-2 py-2 font-medium" },
+              { label: "Adóaz. · bankszámla", className: "px-2 py-2 font-medium", sortable: false },
+              { label: ["Bérlő", "díj / hó"], className: "px-2 py-2 font-medium" },
+              { label: "Bérlő adószáma", className: "px-2 py-2 font-medium", sortable: false },
+              { label: ["Kaució fizettünk", "kaptunk"], className: "px-2 py-2 text-right font-medium" },
+              { label: "Különbözet / hó", className: "px-2 py-2 text-right font-medium" },
+              { label: ["Fő", "férőhely"], className: "px-2 py-2 text-right font-medium" },
+              { label: "Bérlés vége", className: "px-4 py-2 font-medium" },
+              { label: "", className: "w-8", sortable: false },
+            ]}
+            footer={
+              <tfoot>
+                <tr className="border-t border-border text-sm font-semibold tabular-nums">
+                  <td className="px-4 py-2 text-muted">{lodgings.length} szállás</td>
+                  <td className="px-2 py-2">{formatMoney(totalLease)}</td>
+                  <td />
+                  <td className="px-2 py-2">{formatMoney(totalSub)}</td>
+                  <td />
+                  <td />
+                  <td className={`px-2 py-2 text-right ${totalSub - totalLease < 0 ? "text-danger" : "text-success"}`}>{formatMoney(totalSub - totalLease)}</td>
+                  <td className="px-2 py-2 text-right">
+                    {totalOccupants} / {totalCapacity}
+                  </td>
+                  <td />
+                  <td />
+                </tr>
+              </tfoot>
+            }
+            rows={lodgings.map((l) => {
                 const leaseM = monthlyEquivalent(l.lease_fee, l.lease_frequency);
                 const subM = monthlyEquivalent(l.sublease_fee, l.sublease_frequency);
                 const margin = leaseM !== null && subM !== null ? subM - leaseM : null;
                 const href = `/dashboard/finance/lodgings/${l.id}`;
-                return (
-                  <tr key={l.id} className="border-b border-border-subtle align-top last:border-0 hover:bg-background/60">
+                return {
+                  key: l.id,
+                  values: [
+                    l.address,
+                    [party(l.landlord_id)?.name, leaseM],
+                    null,
+                    [party(l.tenant_id)?.name, subM],
+                    null,
+                    [l.lease_deposit === null ? null : Number(l.lease_deposit), l.sublease_deposit === null ? null : Number(l.sublease_deposit)],
+                    margin,
+                    [l.occupants, l.capacity],
+                    l.lease_end,
+                    null,
+                  ],
+                  node: (
+                  <tr className="border-b border-border-subtle align-top last:border-0 hover:bg-background/60">
                     <td className="max-w-[280px] px-4 py-2">
                       <Link href={href} className="font-medium text-foreground hover:underline">
                         {l.address}
@@ -186,26 +217,10 @@ export default async function LodgingsPage({
                       <RowDelete id={l.id} action={deleteLodgingRow} title="Szállás törlése" />
                     </td>
                   </tr>
-                );
+                  ),
+                };
               })}
-            </tbody>
-            <tfoot>
-              <tr className="border-t border-border text-sm font-semibold tabular-nums">
-                <td className="px-4 py-2 text-muted">{lodgings.length} szállás</td>
-                <td className="px-2 py-2">{formatMoney(totalLease)}</td>
-                <td />
-                <td className="px-2 py-2">{formatMoney(totalSub)}</td>
-                <td />
-                <td />
-                <td className={`px-2 py-2 text-right ${totalSub - totalLease < 0 ? "text-danger" : "text-success"}`}>{formatMoney(totalSub - totalLease)}</td>
-                <td className="px-2 py-2 text-right">
-                  {totalOccupants} / {totalCapacity}
-                </td>
-                <td />
-                <td />
-              </tr>
-            </tfoot>
-          </table>
+          />
         </Card>
       )}
     </div>

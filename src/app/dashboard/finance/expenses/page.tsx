@@ -7,6 +7,7 @@ import { loadFormOptions } from "../data";
 import { QuickExpenseForm } from "./quick-expense-form";
 import { deleteInvoiceRow } from "../actions";
 import { RowDelete } from "../row-delete";
+import { SortableTable } from "@/components/ui/sortable-table";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -110,7 +111,7 @@ export default async function ExpensesPage({
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Kiadások"
-        description="A cégek egyéb kiadásai (beszerzés, szolgáltatás, bankköltség, készpénz). Rögzítsd pár mezővel, és fotózd le hozzá a blokkot — telefonon a fotó gomb a kamerát is felajánlja."
+        description="A cégek egyéb kiadásai (beszerzés, szolgáltatás, bankköltség, jutalék). Rögzítsd pár mezővel, és fotózd le hozzá a blokkot — telefonon a fotó gomb a kamerát is felajánlja. Gépbérlést, kp felvételt / befizetést, tagi kölcsönt és bért a saját fülén rögzíts — a lista és az összesítők azokat is mutatják."
       />
 
       {options.companies.length === 0 ? (
@@ -220,25 +221,35 @@ export default async function ExpensesPage({
         <EmptyState icon={Receipt} title="Ebben a hónapban még nincs rögzített kiadás" description="A fenti űrlappal pár másodperc alatt felvehető." />
       ) : (
         <Card className="overflow-x-auto p-0">
-          <table className="w-full min-w-[760px] text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-xs text-muted">
-                <th className="px-4 py-2 font-medium">Dátum</th>
-                <th className="px-2 py-2 font-medium">Mire</th>
-                <th className="px-2 py-2 font-medium">Cég</th>
-                <th className="px-2 py-2 font-medium">Kategória</th>
-                <th className="px-2 py-2 font-medium">Mód</th>
-                <th className="px-2 py-2 font-medium">Blokk</th>
-                <th className="px-4 py-2 text-right font-medium">Összeg</th>
-                <th className="w-8" />
-              </tr>
-            </thead>
-            <tbody>
-              {expenses.map((e) => {
+          <SortableTable
+            className="w-full min-w-[760px] text-sm"
+            columns={[
+              { label: "Dátum", className: "px-4 py-2 font-medium" },
+              { label: "Mire", className: "px-2 py-2 font-medium" },
+              { label: "Cég", className: "px-2 py-2 font-medium" },
+              { label: "Kategória", className: "px-2 py-2 font-medium" },
+              { label: "Mód", className: "px-2 py-2 font-medium" },
+              { label: "Blokk", className: "px-2 py-2 font-medium" },
+              { label: "Összeg", className: "px-4 py-2 text-right font-medium" },
+              { label: "", className: "w-8", sortable: false },
+            ]}
+            rows={expenses.map((e) => {
                 const href = `/dashboard/finance/invoices/${e.id}?back=${encodeURIComponent(keep({}))}`;
                 const count = receiptCount.get(e.id) ?? 0;
-                return (
-                  <tr key={e.id} className="border-b border-border-subtle last:border-0 hover:bg-background/60">
+                return {
+                  key: e.id,
+                  values: [
+                    e.issue_date,
+                    e.description,
+                    companyName.get(e.company_id),
+                    categoryLabel(e.category),
+                    `${PAYMENT_METHOD_LABELS[e.payment_method]} ${e.paid_date ? "1" : "0"}`,
+                    count,
+                    settledAmount(e),
+                    null,
+                  ],
+                  node: (
+                  <tr className="border-b border-border-subtle last:border-0 hover:bg-background/60">
                     <td className="whitespace-nowrap px-4 py-2 tabular-nums">{formatDate(e.issue_date)}</td>
                     <td className="max-w-[300px] px-2 py-2">
                       <Link href={href} className="font-medium text-foreground hover:underline">
@@ -275,10 +286,10 @@ export default async function ExpensesPage({
                       <RowDelete id={e.id} action={deleteInvoiceRow} />
                     </td>
                   </tr>
-                );
+                  ),
+                };
               })}
-            </tbody>
-          </table>
+          />
         </Card>
       )}
     </div>

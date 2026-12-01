@@ -5,6 +5,7 @@ import { generateDueInvoices } from "@/lib/finance-server";
 import { getSelectedCompanyId, listCompanies } from "@/lib/companies";
 import { deleteInvoiceRow, markInvoice } from "../actions";
 import { RowDelete } from "../row-delete";
+import { SortableTable } from "@/components/ui/sortable-table";
 import { STATUS_FILTERS, loadInvoices, type InvoiceFilters } from "../data";
 import { loadInvoiceExtras } from "@/lib/finance-extras";
 import { PageHeader } from "@/components/ui/page-header";
@@ -231,29 +232,56 @@ export default async function FinanceInvoicesPage({
         />
       ) : (
         <Card className="overflow-x-auto p-0">
-          <table className="w-full min-w-[1100px] text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-xs text-muted">
-                <th className="px-3 py-2 font-medium">Állapot</th>
-                <th className="px-2 py-2 font-medium">Számlaszám</th>
-                <th className="px-2 py-2 font-medium">Partner</th>
-                <th className="px-2 py-2 font-medium">Tartalom</th>
-                <th className="px-2 py-2 font-medium">Időszak</th>
-                <th className="px-2 py-2 font-medium">Kelte</th>
-                <th className="px-2 py-2 font-medium">Határidő</th>
-                <th className="px-2 py-2 font-medium">Kifizetve</th>
-                <th className="px-2 py-2 font-medium">Bank könyv.</th>
-                <th className="px-2 py-2 font-medium">Mód</th>
-                <th className="px-3 py-2 text-right font-medium">Bruttó</th>
-                <th className="w-8" />
-              </tr>
-            </thead>
-            <tbody>
-              {invoices.map((inv) => {
+          <SortableTable
+            className="w-full min-w-[1100px] text-sm"
+            columns={[
+              { label: "Állapot", className: "px-3 py-2 font-medium" },
+              { label: "Számlaszám", className: "px-2 py-2 font-medium" },
+              { label: "Partner", className: "px-2 py-2 font-medium" },
+              { label: "Tartalom", className: "px-2 py-2 font-medium" },
+              { label: "Időszak", className: "px-2 py-2 font-medium" },
+              { label: "Kelte", className: "px-2 py-2 font-medium" },
+              { label: "Határidő", className: "px-2 py-2 font-medium" },
+              { label: "Kifizetve", className: "px-2 py-2 font-medium" },
+              { label: "Bank könyv.", className: "px-2 py-2 font-medium" },
+              { label: "Mód", className: "px-2 py-2 font-medium" },
+              { label: "Bruttó", className: "px-3 py-2 text-right font-medium" },
+              { label: "", className: "w-8", sortable: false },
+            ]}
+            footer={
+              <tfoot>
+                {[...totals.entries()].map(([cur, t]) => (
+                  <tr key={cur} className="border-t border-border text-sm">
+                    <td colSpan={10} className="px-3 py-2 text-right text-muted">
+                      Összesen ({invoices.length} tétel{totals.size > 1 ? `, ${cur}` : ""}) · ebből rendezetlen: {formatMoney(t.open, cur)}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums">{formatMoney(t.gross, cur)}</td>
+                    <td />
+                  </tr>
+                ))}
+              </tfoot>
+            }
+            rows={invoices.map((inv) => {
                 const status = invoiceStatus(inv, today, extras);
                 const href = `/dashboard/finance/invoices/${inv.id}?back=${encodeURIComponent(listPath)}`;
-                return (
-                  <tr key={inv.id} className="border-b border-border-subtle align-top last:border-0 hover:bg-background/60">
+                return {
+                  key: inv.id,
+                  values: [
+                    statusLabel(status, inv.direction),
+                    inv.invoice_number,
+                    inv.counterparty_name,
+                    inv.description,
+                    inv.period_start,
+                    inv.issue_date,
+                    inv.due_date,
+                    inv.paid_date,
+                    inv.bank_booked_date,
+                    PAYMENT_METHOD_LABELS[inv.payment_method],
+                    Number(inv.gross_amount),
+                    null,
+                  ],
+                  node: (
+                  <tr className="border-b border-border-subtle align-top last:border-0 hover:bg-background/60">
                     <td className="px-3 py-2">
                       <Link href={href}>
                         <Badge variant={STATUS_VARIANT[status]}>{statusLabel(status, inv.direction)}</Badge>
@@ -302,21 +330,10 @@ export default async function FinanceInvoicesPage({
                       <RowDelete id={inv.id} action={deleteInvoiceRow} />
                     </td>
                   </tr>
-                );
+                  ),
+                };
               })}
-            </tbody>
-            <tfoot>
-              {[...totals.entries()].map(([cur, t]) => (
-                <tr key={cur} className="border-t border-border text-sm">
-                  <td colSpan={10} className="px-3 py-2 text-right text-muted">
-                    Összesen ({invoices.length} tétel{totals.size > 1 ? `, ${cur}` : ""}) · ebből rendezetlen: {formatMoney(t.open, cur)}
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums">{formatMoney(t.gross, cur)}</td>
-                  <td />
-                </tr>
-              ))}
-            </tfoot>
-          </table>
+          />
         </Card>
       )}
     </div>

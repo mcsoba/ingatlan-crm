@@ -6,6 +6,7 @@ import { getSelectedCompanyId, listCompanies } from "@/lib/companies";
 import { PAYMENT_METHOD_LABELS, formatDate, formatMoney, todayIso, type PaymentMethod } from "@/lib/finance";
 import { deleteInvoiceRow } from "../actions";
 import { RowDelete } from "../row-delete";
+import { SortableTable } from "@/components/ui/sortable-table";
 import { LoanForm } from "./loan-form";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
@@ -131,20 +132,28 @@ export default async function LoansPage({ searchParams }: { searchParams: Promis
         <EmptyState icon={HandCoins} title="Még nincs tagi kölcsön" description="A fenti űrlappal rögzítheted a kiadott kölcsönt vagy a visszafizetést." />
       ) : (
         <Card className="overflow-x-auto p-0">
-          <table className="w-full min-w-[640px] text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-xs text-muted">
-                <th className="px-4 py-2 font-medium">Dátum</th>
-                <th className="px-2 py-2 font-medium">Tag</th>
-                <th className="px-2 py-2 font-medium">Mi</th>
-                <th className="px-2 py-2 font-medium">Mód</th>
-                <th className="px-4 py-2 text-right font-medium">Tartozás változása</th>
-                <th className="w-8" />
-              </tr>
-            </thead>
-            <tbody>
-              {list.map((r) => (
-                <tr key={r.id} className="border-b border-border-subtle last:border-0 hover:bg-background/60">
+          <SortableTable
+            className="w-full min-w-[640px] text-sm"
+            columns={[
+              { label: "Dátum", className: "px-4 py-2 font-medium" },
+              { label: "Tag", className: "px-2 py-2 font-medium" },
+              { label: "Mi", className: "px-2 py-2 font-medium" },
+              { label: "Mód", className: "px-2 py-2 font-medium" },
+              { label: "Tartozás változása", className: "px-4 py-2 text-right font-medium" },
+              { label: "", className: "w-8", sortable: false },
+            ]}
+            rows={list.map((r) => ({
+              key: r.id,
+              values: [
+                r.paid_date ?? r.issue_date,
+                labelOf(keyOf(r), r),
+                r.direction === "in" ? "Kölcsön a tagnak" : "Visszafizetés",
+                PAYMENT_METHOD_LABELS[r.payment_method],
+                r.direction === "in" ? Number(r.gross_amount) : -Number(r.gross_amount),
+                null,
+              ],
+              node: (
+                <tr className="border-b border-border-subtle last:border-0 hover:bg-background/60">
                   <td className="whitespace-nowrap px-4 py-2 tabular-nums">{formatDate(r.paid_date ?? r.issue_date)}</td>
                   <td className="px-2 py-2">{labelOf(keyOf(r), r)}</td>
                   <td className="px-2 py-2">
@@ -163,9 +172,9 @@ export default async function LoansPage({ searchParams }: { searchParams: Promis
                     <RowDelete id={r.id} action={deleteInvoiceRow} />
                   </td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              ),
+            }))}
+          />
         </Card>
       )}
     </div>

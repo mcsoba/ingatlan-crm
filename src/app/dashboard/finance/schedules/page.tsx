@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { SortableTable } from "@/components/ui/sortable-table";
 import {
   FREQUENCY_LABELS,
   SCHEDULE_SELECT,
@@ -70,24 +71,33 @@ export default async function FinanceSchedulesPage({
               {g.title} <span className="font-normal text-muted">({g.rows.length})</span>
             </h2>
             <Card className="overflow-x-auto p-0">
-              <table className="w-full min-w-[860px] text-sm">
-                <thead>
-                  <tr className="border-b border-border text-left text-xs text-muted">
-                    <th className="px-4 py-2 font-medium">Partner</th>
-                    <th className="px-2 py-2 font-medium">Tartalom / helyszín</th>
-                    <th className="px-2 py-2 font-medium">Cég</th>
-                    <th className="px-2 py-2 font-medium">Gyakoriság</th>
-                    <th className="px-2 py-2 font-medium">Következő kiállítás</th>
-                    <th className="px-2 py-2 text-right font-medium">Bruttó</th>
-                    <th className="px-4 py-2 text-right font-medium">Állapot</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {g.rows.map((s) => {
+              <SortableTable
+                className="w-full min-w-[860px] text-sm"
+                columns={[
+                  { label: "Partner", className: "px-4 py-2 font-medium" },
+                  { label: "Tartalom / helyszín", className: "px-2 py-2 font-medium" },
+                  { label: "Cég", className: "px-2 py-2 font-medium" },
+                  { label: "Gyakoriság", className: "px-2 py-2 font-medium" },
+                  { label: "Következő kiállítás", className: "px-2 py-2 font-medium" },
+                  { label: "Bruttó", className: "px-2 py-2 text-right font-medium" },
+                  { label: "Állapot", className: "px-4 py-2 text-right font-medium" },
+                ]}
+                rows={g.rows.map((s) => {
                     const next = s.active ? occurrenceFrom(s, s.next_period_start) : null;
                     const { gross } = computeGross(Number(s.net_amount), s.vat_rate === null ? null : Number(s.vat_rate), s.currency);
-                    return (
-                      <tr key={s.id} className="border-b border-border-subtle last:border-0 hover:bg-background/60">
+                    return {
+                      key: s.id,
+                      values: [
+                        s.counterparty_name,
+                        s.description,
+                        companyName.get(s.company_id),
+                        FREQUENCY_LABELS[s.frequency],
+                        next?.issueDate ?? null,
+                        gross,
+                        s.active ? "Aktív" : "Szünetel",
+                      ],
+                      node: (
+                      <tr className="border-b border-border-subtle last:border-0 hover:bg-background/60">
                         <td className="px-4 py-2">
                           <Link href={`/dashboard/finance/schedules/${s.id}`} className="font-medium text-foreground hover:underline">
                             {s.counterparty_name}
@@ -118,10 +128,10 @@ export default async function FinanceSchedulesPage({
                           </form>
                         </td>
                       </tr>
-                    );
+                      ),
+                    };
                   })}
-                </tbody>
-              </table>
+              />
             </Card>
           </div>
         ))}

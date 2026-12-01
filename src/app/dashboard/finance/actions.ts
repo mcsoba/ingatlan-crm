@@ -7,8 +7,8 @@ import { requireOwnerOrAdmin } from "@/lib/agency";
 import { linkPartnerAndLodging } from "@/lib/finance-partners";
 import {
   CATEGORIES,
-  EXPENSE_CATEGORY_VALUES,
-  INCOME_CATEGORY_VALUES,
+  EXPENSE_ENTRY_CATEGORY_VALUES,
+  INCOME_ENTRY_CATEGORY_VALUES,
   computeGross,
   parseAmount,
   payableAmount,
@@ -265,7 +265,7 @@ export async function createQuickExpense(formData: FormData): Promise<string> {
       company_id: companyId,
       direction: "in",
       doc_type: text(formData, "invoice_number") ? "invoice" : "none",
-      category: oneOf(text(formData, "category"), EXPENSE_CATEGORY_VALUES, "supplies"),
+      category: oneOf(text(formData, "category"), EXPENSE_ENTRY_CATEGORY_VALUES, "supplies"),
       invoice_number: text(formData, "invoice_number"),
       counterparty_name: text(formData, "counterparty_name") ?? description,
       description,
@@ -321,7 +321,7 @@ export async function createQuickIncome(formData: FormData): Promise<string> {
       company_id: companyId,
       direction: "out",
       doc_type: invoiceNumber ? "invoice" : "none",
-      category: oneOf(text(formData, "category"), INCOME_CATEGORY_VALUES, "other"),
+      category: oneOf(text(formData, "category"), INCOME_ENTRY_CATEGORY_VALUES, "other"),
       is_planned: false,
       invoice_number: invoiceNumber,
       counterparty_name: counterparty,

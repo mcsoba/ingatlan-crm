@@ -6,6 +6,7 @@ import { loadFormOptions } from "../data";
 import { QuickIncomeForm } from "./quick-income-form";
 import { deleteInvoiceRow } from "../actions";
 import { RowDelete } from "../row-delete";
+import { SortableTable } from "@/components/ui/sortable-table";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -107,7 +108,7 @@ export default async function IncomePage({
         <Link href="/dashboard/finance/schedules/new" className="text-accent hover:underline">
           számla-törzset
         </Link>{" "}
-        vegyél fel — onnan a rendszer minden hónapban magától előkészíti a számlát.
+        vegyél fel — onnan a rendszer minden hónapban magától előkészíti a számlát. Gépbérlést és tagi kölcsön-visszafizetést a saját fülén rögzíts (a lista azokat is mutatja).
       </p>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -190,23 +191,32 @@ export default async function IncomePage({
         <EmptyState icon={Wallet} title="Ebben a hónapban még nincs bevétel" description="A fenti űrlappal pár másodperc alatt rögzíthető." />
       ) : (
         <Card className="overflow-x-auto p-0">
-          <table className="w-full min-w-[760px] text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-xs text-muted">
-                <th className="px-4 py-2 font-medium">Dátum</th>
-                <th className="px-2 py-2 font-medium">Kitől · mi után</th>
-                <th className="px-2 py-2 font-medium">Cég</th>
-                <th className="px-2 py-2 font-medium">Kategória</th>
-                <th className="px-2 py-2 font-medium">Állapot</th>
-                <th className="px-4 py-2 text-right font-medium">Összeg</th>
-                <th className="w-8" />
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((i) => {
+          <SortableTable
+            className="w-full min-w-[760px] text-sm"
+            columns={[
+              { label: "Dátum", className: "px-4 py-2 font-medium" },
+              { label: "Kitől · mi után", className: "px-2 py-2 font-medium" },
+              { label: "Cég", className: "px-2 py-2 font-medium" },
+              { label: "Kategória", className: "px-2 py-2 font-medium" },
+              { label: "Állapot", className: "px-2 py-2 font-medium", kind: "text" },
+              { label: "Összeg", className: "px-4 py-2 text-right font-medium" },
+              { label: "", className: "w-8", sortable: false },
+            ]}
+            rows={items.map((i) => {
                 const href = `/dashboard/finance/invoices/${i.id}?back=${encodeURIComponent(keep({}))}`;
                 const late = !i.paid_date && !i.is_planned && i.due_date && i.due_date < today;
-                return (
+                return {
+                  key: i.id,
+                  values: [
+                    i.issue_date,
+                    i.counterparty_name,
+                    companyName.get(i.company_id),
+                    categoryLabel(i.category),
+                    i.is_planned ? "1" : late ? "2" : i.paid_date ? `4 ${i.paid_date}` : `3 ${i.due_date ?? ""}`,
+                    settledAmount(i),
+                    null,
+                  ],
+                  node: (
                   <tr key={i.id} className="border-b border-border-subtle last:border-0 hover:bg-background/60">
                     <td className="whitespace-nowrap px-4 py-2 tabular-nums">{formatDate(i.issue_date)}</td>
                     <td className="max-w-[320px] px-2 py-2">
@@ -240,10 +250,10 @@ export default async function IncomePage({
                       <RowDelete id={i.id} action={deleteInvoiceRow} />
                     </td>
                   </tr>
-                );
+                  ),
+                };
               })}
-            </tbody>
-          </table>
+          />
         </Card>
       )}
     </div>

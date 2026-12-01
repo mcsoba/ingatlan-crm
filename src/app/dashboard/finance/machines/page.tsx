@@ -10,6 +10,10 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { SortableTable } from "@/components/ui/sortable-table";
+import { MachineForm } from "./machine-form";
+import { deleteInvoiceRow } from "../actions";
+import { RowDelete } from "../row-delete";
 
 export const dynamic = "force-dynamic";
 
@@ -22,19 +26,21 @@ function PartnerTable({ title, list, yearParam }: { title: string; list: Partner
       {list.length === 0 ? (
         <p className="px-4 py-3 text-sm text-muted">Nincs tétel.</p>
       ) : (
-        <table className="w-full min-w-[520px] text-sm">
-          <thead>
-            <tr className="text-left text-xs text-muted">
-              <th className="px-4 py-1.5 font-medium">Partner</th>
-              <th className="px-2 py-1.5 text-right font-medium">Tétel</th>
-              <th className="px-2 py-1.5 text-right font-medium">Nettó</th>
-              <th className="px-2 py-1.5 text-right font-medium">Nyitott</th>
-              <th className="px-4 py-1.5 text-right font-medium">Utolsó</th>
-            </tr>
-          </thead>
-          <tbody>
-            {list.map((p) => (
-              <tr key={p.name} className="border-t border-border-subtle">
+        <SortableTable
+          className="w-full min-w-[520px] text-sm"
+          headRowClassName="text-left text-xs text-muted"
+          columns={[
+            { label: "Partner", className: "px-4 py-1.5 font-medium" },
+            { label: "Tétel", className: "px-2 py-1.5 text-right font-medium" },
+            { label: "Nettó", className: "px-2 py-1.5 text-right font-medium" },
+            { label: "Nyitott", className: "px-2 py-1.5 text-right font-medium" },
+            { label: "Utolsó", className: "px-4 py-1.5 text-right font-medium" },
+          ]}
+          rows={list.map((p) => ({
+            key: p.name,
+            values: [p.name, p.count, p.net, p.open, p.last],
+            node: (
+              <tr className="border-t border-border-subtle">
                 <td className="px-4 py-1.5">
                   <Link href={`/dashboard/finance/invoices?q=${encodeURIComponent(p.name)}&cat=machine&year=${yearParam}`} className="hover:underline">
                     {p.name}
@@ -45,9 +51,9 @@ function PartnerTable({ title, list, yearParam }: { title: string; list: Partner
                 <td className={`px-2 py-1.5 text-right tabular-nums ${p.open > 0 ? "text-warning" : "text-muted"}`}>{p.open ? formatMoney(p.open) : "—"}</td>
                 <td className="px-4 py-1.5 text-right tabular-nums text-muted">{formatDate(p.last)}</td>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            ),
+          }))}
+        />
       )}
     </Card>
   );
@@ -124,7 +130,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Gépbérlés"
-        description="A gépbérlés mint külön üzletág: amit bérbe adunk (bevétel) és amit hozzá bérelünk (költség), nettóban — az ÁFA átfolyó tétel. A „Gépbérlés” kategóriájú tételekből; a gépes kaució külön látszik."
+        description="A gépbérlés mint külön üzletág: amit bérbe adunk (bevétel) és amit hozzá bérelünk (költség), nettóban — az ÁFA átfolyó tétel. A „Gépbérlés” kategóriájú tételekből; a gépes kaució külön látszik. Az itt rögzített tétel az Áttekintésben, a Bevételek / Kiadások listában és a Havi pénzmozgásban is megjelenik."
       />
 
       {companies.length > 1 && (
@@ -137,8 +143,13 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
         </div>
       )}
 
+      <Card className="flex flex-col gap-3 p-4">
+        <h2 className="text-sm font-semibold">Új gépbérlési tétel</h2>
+        <MachineForm companyId={companyId} partners={partners} today={today} />
+      </Card>
+
       {machineRes.data.length === 0 ? (
-        <EmptyState icon={Truck} title="Ennél a cégnél nincs gépbérlés" description="Gépbérlési tételt a „Gépbérlés” kategóriával rögzíthetsz (Bevételek / Kiadások / Számlák)." />
+        <EmptyState icon={Truck} title="Ennél a cégnél még nincs gépbérlés" description="A fenti űrlappal rögzítheted a bérbeadást (bevétel) vagy a bérlést (költség)." />
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2">
@@ -184,18 +195,20 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
           {deposits.size > 0 && (
             <Card className="overflow-x-auto p-0">
               <div className="border-b border-border px-4 py-2 text-sm font-semibold">Gépes kaució (minden évből)</div>
-              <table className="w-full min-w-[520px] text-sm">
-                <thead>
-                  <tr className="text-left text-xs text-muted">
-                    <th className="px-4 py-1.5 font-medium">Partner</th>
-                    <th className="px-2 py-1.5 text-right font-medium">Mi fizettük</th>
-                    <th className="px-2 py-1.5 text-right font-medium">Nekünk fizették</th>
-                    <th className="px-4 py-1.5 text-right font-medium">Egyenleg</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[...deposits.entries()].map(([name, d]) => (
-                    <tr key={name} className="border-t border-border-subtle">
+              <SortableTable
+                className="w-full min-w-[520px] text-sm"
+                headRowClassName="text-left text-xs text-muted"
+                columns={[
+                  { label: "Partner", className: "px-4 py-1.5 font-medium" },
+                  { label: "Mi fizettük", className: "px-2 py-1.5 text-right font-medium" },
+                  { label: "Nekünk fizették", className: "px-2 py-1.5 text-right font-medium" },
+                  { label: "Egyenleg", className: "px-4 py-1.5 text-right font-medium", kind: "num" },
+                ]}
+                rows={[...deposits.entries()].map(([name, d]) => ({
+                  key: name,
+                  values: [name, d.paid, d.received, d.paid - d.received],
+                  node: (
+                    <tr className="border-t border-border-subtle">
                       <td className="px-4 py-1.5">{name}</td>
                       <td className="px-2 py-1.5 text-right tabular-nums">{d.paid ? formatMoney(d.paid) : "—"}</td>
                       <td className="px-2 py-1.5 text-right tabular-nums">{d.received ? formatMoney(d.received) : "—"}</td>
@@ -203,20 +216,32 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
                         {d.paid - d.received > 0 ? `nekünk jár vissza ${formatMoney(d.paid - d.received)}` : d.received - d.paid > 0 ? `mi tartjuk ${formatMoney(d.received - d.paid)}` : "rendezve"}
                       </td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  ),
+                }))}
+              />
             </Card>
           )}
 
           <Card className="overflow-x-auto p-0">
             <div className="border-b border-border px-4 py-2 text-sm font-semibold">Tételek ({rows.length})</div>
-            <table className="w-full min-w-[760px] text-sm">
-              <tbody>
-                {rows.map((r) => {
-                  const status = invoiceStatus(r, today, extras);
-                  return (
-                    <tr key={r.id} className="border-t border-border-subtle hover:bg-background/60">
+            <SortableTable
+              className="w-full min-w-[760px] text-sm"
+              headRowClassName="text-left text-xs text-muted"
+              columns={[
+                { label: "Dátum", className: "px-4 py-1.5 font-medium" },
+                { label: "Partner · tartalom", className: "px-2 py-1.5 font-medium" },
+                { label: "Állapot", className: "px-2 py-1.5 font-medium" },
+                { label: "Irány", className: "px-2 py-1.5 font-medium" },
+                { label: "Nettó", className: "px-4 py-1.5 text-right font-medium" },
+                { label: "", className: "w-8", sortable: false },
+              ]}
+              rows={rows.map((r) => {
+                const status = invoiceStatus(r, today, extras);
+                return {
+                  key: r.id,
+                  values: [r.issue_date, r.counterparty_name, statusLabel(status, r.direction), r.direction === "out" ? "bevétel" : "költség", r.direction === "out" ? net(r) : -net(r), null],
+                  node: (
+                    <tr className="border-t border-border-subtle hover:bg-background/60">
                       <td className="whitespace-nowrap px-4 py-1.5 tabular-nums text-muted">{formatDate(r.issue_date)}</td>
                       <td className="px-2 py-1.5">
                         <Link href={`/dashboard/finance/invoices/${r.id}?back=${encodeURIComponent(link({}))}`} className="font-medium hover:underline">
@@ -232,11 +257,14 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
                         {r.direction === "out" ? "+" : "−"}
                         {formatMoney(net(r))} <span className="text-xs text-muted">nettó</span>
                       </td>
+                      <td className="w-8 px-2 py-1.5 text-right">
+                        <RowDelete id={r.id} action={deleteInvoiceRow} />
+                      </td>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                  ),
+                };
+              })}
+            />
           </Card>
         </>
       )}

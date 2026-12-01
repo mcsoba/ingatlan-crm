@@ -57,6 +57,14 @@ export const EXPENSE_CATEGORY_VALUES = ["supplies", "service", "machine", "bank"
 export const INCOME_CATEGORY_VALUES = ["rent", "utility", "deposit", "commission", "service", "machine", "loan", "other"] as const;
 
 /**
+ * A Bevételek / Kiadások gyors rögzítésében választható kategóriák: ami saját fülön rögzíthető,
+ * itt nem szerepel (Gépbérlés → Gépbérlés fül, kp felvétel / befizetés → Pénztár, tagi kölcsön →
+ * Tagi kölcsön, bér és adó → Bér és adók). A listák és összesítők továbbra is mindet mutatják.
+ */
+export const EXPENSE_ENTRY_CATEGORY_VALUES = ["supplies", "service", "bank", "commission", "other"] as const;
+export const INCOME_ENTRY_CATEGORY_VALUES = ["rent", "utility", "deposit", "commission", "service", "other"] as const;
+
+/**
  * Nem bevétel / költség, csak pénzmozgás: a kp felvétel / befizetés belső átvezetés (bank ↔ pénztár,
  * a belőle fizetett blokkok már költségek), a tagi kölcsön pedig követelés a taggal szemben.
  * Az összesítők (Áttekintés, Kiadások) ezeket nem számolják bele a bevételbe / kiadásba.

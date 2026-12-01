@@ -8,7 +8,7 @@ import { uploadReceipt } from "../receipt-upload";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { inputClass } from "@/components/ui/styles";
-import { EXPENSE_CATEGORY_VALUES, PAYMENT_METHOD_LABELS, categoryLabel } from "@/lib/finance";
+import { EXPENSE_ENTRY_CATEGORY_VALUES, PAYMENT_METHOD_LABELS, categoryLabel } from "@/lib/finance";
 
 function Field({ label, children, className = "" }: { label: string; children: React.ReactNode; className?: string }) {
   return (
@@ -117,7 +117,7 @@ export function QuickExpenseForm({
           </Field>
           <Field label="Kategória">
             <select name="category" defaultValue="supplies" className={inputClass}>
-              {EXPENSE_CATEGORY_VALUES.map((v) => (
+              {EXPENSE_ENTRY_CATEGORY_VALUES.map((v) => (
                 <option key={v} value={v}>
                   {categoryLabel(v)}
                 </option>
