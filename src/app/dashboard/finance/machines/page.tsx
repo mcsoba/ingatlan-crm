@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import { getSelectedCompanyId, listCompanies } from "@/lib/companies";
 import { loadInvoiceExtras } from "@/lib/finance-extras";
-import { INVOICE_SELECT, STATUS_VARIANT, formatDate, formatMoney, invoiceStatus, payableAmount, statusLabel, todayIso, type InvoiceRow } from "@/lib/finance";
+import { INVOICE_SELECT, STATUS_VARIANT, formatDate, formatMoney, formatSignedMoney, invoiceStatus, payableAmount, statusLabel, todayIso, type InvoiceRow } from "@/lib/finance";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -38,7 +38,7 @@ function PartnerTable({ title, list, yearParam }: { title: string; list: Partner
           ]}
           rows={list.map((p) => ({
             key: p.name,
-            values: [p.name, p.count, p.net, p.open, p.last],
+            values: [p.name, p.count, p.net, p.open || null, p.last],
             node: (
               <tr className="border-t border-border-subtle">
                 <td className="px-4 py-1.5">
@@ -206,7 +206,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
                 ]}
                 rows={[...deposits.entries()].map(([name, d]) => ({
                   key: name,
-                  values: [name, d.paid, d.received, d.paid - d.received],
+                  values: [name, d.paid || null, d.received || null, d.paid - d.received],
                   node: (
                     <tr className="border-t border-border-subtle">
                       <td className="px-4 py-1.5">{name}</td>
@@ -253,9 +253,8 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
                         <Badge variant={STATUS_VARIANT[status]}>{statusLabel(status, r.direction)}</Badge>
                       </td>
                       <td className="px-2 py-1.5 text-xs text-muted">{r.direction === "out" ? "bevétel" : "költség"}</td>
-                      <td className={`whitespace-nowrap px-4 py-1.5 text-right tabular-nums ${r.direction === "out" ? "text-success" : ""}`}>
-                        {r.direction === "out" ? "+" : "−"}
-                        {formatMoney(net(r))} <span className="text-xs text-muted">nettó</span>
+                      <td className={`whitespace-nowrap px-4 py-1.5 text-right tabular-nums ${r.direction === "out" && net(r) > 0 ? "text-success" : ""}`}>
+                        {formatSignedMoney(r.direction === "out" ? net(r) : -net(r))} <span className="text-xs text-muted">nettó</span>
                       </td>
                       <td className="w-8 px-2 py-1.5 text-right">
                         <RowDelete id={r.id} action={deleteInvoiceRow} />

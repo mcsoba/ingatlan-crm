@@ -3,7 +3,7 @@ import { Building, HandCoins } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import { getSelectedCompanyId, listCompanies } from "@/lib/companies";
-import { PAYMENT_METHOD_LABELS, formatDate, formatMoney, todayIso, type PaymentMethod } from "@/lib/finance";
+import { PAYMENT_METHOD_LABELS, formatDate, formatMoney, formatSignedMoney, todayIso, type PaymentMethod } from "@/lib/finance";
 import { deleteInvoiceRow } from "../actions";
 import { RowDelete } from "../row-delete";
 import { SortableTable } from "@/components/ui/sortable-table";
@@ -165,8 +165,7 @@ export default async function LoansPage({ searchParams }: { searchParams: Promis
                   </td>
                   <td className="px-2 py-2 text-xs text-muted">{PAYMENT_METHOD_LABELS[r.payment_method]}</td>
                   <td className={`whitespace-nowrap px-4 py-2 text-right font-medium tabular-nums ${r.direction === "out" ? "text-success" : ""}`}>
-                    {r.direction === "in" ? "+" : "−"}
-                    {formatMoney(Number(r.gross_amount))}
+                    {formatSignedMoney(r.direction === "in" ? Number(r.gross_amount) : -Number(r.gross_amount))}
                   </td>
                   <td className="px-2 py-2 text-right">
                     <RowDelete id={r.id} action={deleteInvoiceRow} />

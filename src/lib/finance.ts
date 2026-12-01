@@ -259,6 +259,11 @@ export function formatMoney(n: number | null | undefined, currency: Currency = "
     : `${n.toLocaleString("hu-HU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 }
 
+/** Előjeles összeg: „+1 000 Ft” / „−1 000 Ft” (negatív értéknél nem lesz „+-”). */
+export function formatSignedMoney(n: number, currency: Currency = "HUF"): string {
+  return `${n < 0 ? "−" : "+"}${formatMoney(Math.abs(n), currency)}`;
+}
+
 /** Bruttó és ÁFA a nettóból (a kulcs null = nincs ÁFA). */
 export function computeGross(net: number, vatRate: number | null, currency: Currency) {
   const vat = vatRate ? roundMoney((net * vatRate) / 100, currency) : 0;

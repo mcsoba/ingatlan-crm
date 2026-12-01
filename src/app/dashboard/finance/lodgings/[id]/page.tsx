@@ -18,6 +18,7 @@ import {
   daysUntil,
   formatDate,
   formatMoney,
+  formatSignedMoney,
   invoiceStatus,
   monthlyEquivalent,
   statusLabel,
@@ -210,8 +211,7 @@ export default async function LodgingDetailPage({
                   <div className="text-xs text-muted">{formatDate(inv.issue_date)}</div>
                 </div>
                 <div className={`tabular-nums ${inv.direction === "out" ? "text-success" : ""}`}>
-                  {inv.direction === "out" ? "+" : "−"}
-                  {formatMoney(Number(inv.gross_amount), inv.currency)}
+                  {formatSignedMoney(inv.direction === "out" ? Number(inv.gross_amount) : -Number(inv.gross_amount), inv.currency)}
                 </div>
               </Link>
             );

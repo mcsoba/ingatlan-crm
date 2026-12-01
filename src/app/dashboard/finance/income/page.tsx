@@ -22,6 +22,7 @@ import {
   daysInMonth,
   formatDate,
   formatMoney,
+  formatSignedMoney,
   settledAmount,
   todayIso,
   type Currency,
@@ -243,8 +244,8 @@ export default async function IncomePage({
                       )}
                       <div className="text-muted">{PAYMENT_METHOD_LABELS[i.payment_method]}</div>
                     </td>
-                    <td className="whitespace-nowrap px-4 py-2 text-right font-medium tabular-nums text-success">
-                      +{formatMoney(settledAmount(i), i.currency)}
+                    <td className={`whitespace-nowrap px-4 py-2 text-right font-medium tabular-nums ${settledAmount(i) < 0 ? "text-danger" : "text-success"}`}>
+                      {formatSignedMoney(settledAmount(i), i.currency)}
                     </td>
                     <td className="w-8 px-2 py-2 text-right">
                       <RowDelete id={i.id} action={deleteInvoiceRow} />
