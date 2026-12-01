@@ -259,6 +259,15 @@ export function formatMoney(n: number | null | undefined, currency: Currency = "
     : `${n.toLocaleString("hu-HU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 }
 
+/**
+ * Melyik hónapban látszik a tétel a Bevételek / Kiadások havi listáján: előre kiállított számlánál
+ * (az időszak a kiállítás után kezdődik, pl. szept. 25-én az októberi bérleti díj) az időszak
+ * kezdete, egyébként a kiállítás napja — a visszamenőleg kiszámlázott rezsi így nem ugrik régi hónapba.
+ */
+export function listDate(inv: { issue_date: string; period_start: string | null }): string {
+  return inv.period_start && inv.period_start > inv.issue_date ? inv.period_start : inv.issue_date;
+}
+
 /** Előjeles összeg: „+1 000 Ft” / „−1 000 Ft” (negatív értéknél nem lesz „+-”). */
 export function formatSignedMoney(n: number, currency: Currency = "HUF"): string {
   return `${n < 0 ? "−" : "+"}${formatMoney(Math.abs(n), currency)}`;

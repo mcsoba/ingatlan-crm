@@ -23,6 +23,7 @@ import {
   daysInMonth,
   formatDate,
   formatMoney,
+  listDate,
   settledAmount,
   isProfitAndLoss,
   todayIso,
@@ -61,8 +62,10 @@ export default async function ExpensesPage({
     .select(INVOICE_SELECT)
     .eq("direction", "in")
     .in("category", [...EXPENSE_CATEGORY_VALUES])
-    .gte("issue_date", `${month}-01`)
+    // Előre kiállított számla (pl. szept. 25-én az októberi díj) az időszaka hónapjában látszik — lásd listDate
+    .gte("issue_date", addMonths(`${month}-01`, -3))
     .lte("issue_date", `${month}-${daysInMonth(y, m)}`)
+    .or(`issue_date.gte.${month}-01,period_start.gte.${month}-01`)
     .order("issue_date", { ascending: false })
     .order("created_at", { ascending: false });
   if (company) query = query.eq("company_id", company);
@@ -78,7 +81,7 @@ export default async function ExpensesPage({
     ensureCurrentUserProfile(),
     supabase.from("finance_company_people").select("id, name, company_id").is("end_date", null).order("name"),
   ]);
-  const expenses = (data ?? []) as InvoiceRow[];
+  const expenses = ((data ?? []) as InvoiceRow[]).filter((e) => listDate(e).startsWith(month));
   const companyName = new Map(options.companies.map((c) => [c.id, c.name]));
 
   const ids = expenses.map((e) => e.id);
@@ -251,7 +254,10 @@ export default async function ExpensesPage({
                   ],
                   node: (
                   <tr className="border-b border-border-subtle last:border-0 hover:bg-background/60">
-                    <td className="whitespace-nowrap px-4 py-2 tabular-nums">{formatDate(e.issue_date)}</td>
+                    <td className="whitespace-nowrap px-4 py-2 tabular-nums">
+                      {formatDate(e.issue_date)}
+                      {listDate(e) !== e.issue_date && <div className="text-[11px] text-muted">előre, {formatDate(e.period_start)}-tól</div>}
+                    </td>
                     <td className="max-w-[300px] px-2 py-2">
                       <Link href={href} className="font-medium text-foreground hover:underline">
                         {e.description}

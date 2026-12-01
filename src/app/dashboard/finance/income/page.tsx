@@ -22,6 +22,7 @@ import {
   daysInMonth,
   formatDate,
   formatMoney,
+  listDate,
   formatSignedMoney,
   settledAmount,
   todayIso,
@@ -57,8 +58,10 @@ export default async function IncomePage({
     .from("finance_invoices")
     .select(INVOICE_SELECT)
     .eq("direction", "out")
-    .gte("issue_date", `${month}-01`)
+    // Előre kiállított számla (pl. szept. 25-én az októberi díj) az időszaka hónapjában látszik — lásd listDate
+    .gte("issue_date", addMonths(`${month}-01`, -3))
     .lte("issue_date", `${month}-${daysInMonth(y, m)}`)
+    .or(`issue_date.gte.${month}-01,period_start.gte.${month}-01`)
     .order("issue_date", { ascending: false })
     .order("created_at", { ascending: false });
   if (company) query = query.eq("company_id", company);
@@ -68,7 +71,7 @@ export default async function IncomePage({
   if (q) query = query.or(["description", "counterparty_name", "invoice_number", "notes", "location"].map((c) => `${c}.ilike.%${q}%`).join(","));
 
   const [{ data }, options] = await Promise.all([query, loadFormOptions(supabase)]);
-  const items = (data ?? []) as InvoiceRow[];
+  const items = ((data ?? []) as InvoiceRow[]).filter((i) => listDate(i).startsWith(month));
   const companyName = new Map(options.companies.map((c) => [c.id, c.name]));
 
   const received = new Map<Currency, number>();
@@ -220,7 +223,10 @@ export default async function IncomePage({
                   ],
                   node: (
                   <tr key={i.id} className="border-b border-border-subtle last:border-0 hover:bg-background/60">
-                    <td className="whitespace-nowrap px-4 py-2 tabular-nums">{formatDate(i.issue_date)}</td>
+                    <td className="whitespace-nowrap px-4 py-2 tabular-nums">
+                      {formatDate(i.issue_date)}
+                      {listDate(i) !== i.issue_date && <div className="text-[11px] text-muted">előre, {formatDate(i.period_start)}-tól</div>}
+                    </td>
                     <td className="max-w-[320px] px-2 py-2">
                       <Link href={href} className="font-medium text-foreground hover:underline">
                         {i.counterparty_name}
