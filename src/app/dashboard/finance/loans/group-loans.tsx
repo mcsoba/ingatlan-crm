@@ -39,7 +39,10 @@ export async function GroupLoans({ companyId, companies, today }: { companyId: s
   // A partner-cég felismerése a névből (pl. „Bluegate Housing” → a „Bluegate” cég)
   const companyByName = (name: string) => companies.find((c) => name.toLowerCase().includes(c.name.toLowerCase()) || c.name.toLowerCase().includes(name.toLowerCase()));
   const mine = data.filter((r) => r.company_id === companyId);
-  const toMe = data.filter((r) => r.company_id !== companyId && companyByName(r.counterparty_name)?.id === companyId);
+  // Ha egy cégpárról nekünk is van saját nyilvántartásunk, azt használjuk (különben a kölcsön kétszer számítana);
+  // a másik cég rekordjait csak akkor mutatjuk, ha nálunk nincs rögzítve semmi az adott céggel.
+  const ownPartners = new Set(mine.map((r) => companyByName(r.counterparty_name)?.id).filter(Boolean));
+  const toMe = data.filter((r) => r.company_id !== companyId && companyByName(r.counterparty_name)?.id === companyId && !ownPartners.has(r.company_id));
 
   // Egyenleg partner-cégenként: + = ők tartoznak nekünk, − = mi tartozunk nekik
   const balance = new Map<string, number>();
