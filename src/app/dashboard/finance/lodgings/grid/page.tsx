@@ -81,7 +81,7 @@ export default async function RentGridPage({ searchParams }: { searchParams: Pro
     const tone = state === "paid" ? "bg-success/10 text-success" : state === "late" ? "bg-danger/10 text-danger" : "bg-warning/10 text-warning";
     const href = c.ids.length === 1 ? `/dashboard/finance/invoices/${c.ids[0]}?back=${encodeURIComponent(link({}))}` : `/dashboard/finance/invoices?cat=rent&year=${year}&month=${mi + 1}`;
     return (
-      <Link href={href} className={`block rounded px-1.5 py-1 text-right text-xs tabular-nums hover:opacity-80 ${tone}`} title={state === "paid" ? "kifizetve" : state === "late" ? "lejárt, nincs kifizetve" : "nincs még kifizetve"}>
+      <Link href={href} className={`block whitespace-nowrap rounded px-1.5 py-1 text-right text-xs tabular-nums hover:opacity-80 ${tone}`} title={state === "paid" ? "kifizetve" : state === "late" ? "lejárt, nincs kifizetve" : "nincs még kifizetve"}>
         {state === "paid" ? "✓ " : state === "late" ? "✗ " : ""}
         {c.currency === "HUF" ? `${Math.round(c.amount / 1000).toLocaleString("hu-HU")} e` : formatMoney(c.amount, c.currency)}
         {c.total > 1 && <span className="opacity-70"> ({c.total})</span>}
