@@ -91,10 +91,15 @@ export default async function LodgingsPage({
         title="Szállások"
         description="A bérelt ingatlanok: kitől béreljük, kinek adjuk tovább, mennyiért, meddig, mekkora kaucióval. Egy szállásból egy gombnyomással lesz ismétlődő számla."
         action={
-          <Link href="/dashboard/finance/lodgings/new" className={buttonVariants("primary", "sm")}>
-            <Plus className="h-3.5 w-3.5" />
-            Új szállás
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/dashboard/finance/lodgings/grid" className={buttonVariants("secondary", "sm")}>
+              Bérleti díjak havonta
+            </Link>
+            <Link href="/dashboard/finance/lodgings/new" className={buttonVariants("primary", "sm")}>
+              <Plus className="h-3.5 w-3.5" />
+              Új szállás
+            </Link>
+          </div>
         }
       />
 

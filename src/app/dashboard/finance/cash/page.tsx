@@ -8,6 +8,8 @@ import { addMonths, daysInMonth, formatDate, formatMoney, todayIso } from "@/lib
 import { MigrationNotice, isMissingTable } from "../migration-notice";
 import { BankMoveForm, PersonSelect, TransferDelete, TransferForm, UnassignedPanel, type UnassignedRow } from "./cash-client";
 import { SortableTable } from "@/components/ui/sortable-table";
+import { deleteInvoiceRow } from "../actions";
+import { RowDelete } from "../row-delete";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -246,7 +248,10 @@ export default async function CashPage({
                     {mv.amount > 0 ? "+" : ""}
                     {formatMoney(mv.amount)}
                   </td>
-                  <td className="px-2 py-2 text-right">{mv.transferId && <TransferDelete id={mv.transferId} />}</td>
+                  <td className="px-2 py-2 text-right">
+                    {mv.transferId && <TransferDelete id={mv.transferId} />}
+                    {mv.invoiceId && (mv.kind === CASH_KIND_LABELS.withdrawal || mv.kind === CASH_KIND_LABELS.deposit) && <RowDelete id={mv.invoiceId} action={deleteInvoiceRow} />}
+                  </td>
                 </tr>
               ),
             }))}
