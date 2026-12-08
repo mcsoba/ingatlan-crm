@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MultiSelectFilter } from "@/components/ui/multi-select-filter";
 import { AutoFilterForm } from "@/components/ui/auto-filter-form";
 import { Check, Download, Plus, Receipt, Undo2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
@@ -197,14 +198,7 @@ export default async function FinanceInvoicesPage({
             </option>
           ))}
         </select>
-        <select name="cat" defaultValue={filters.cat ?? ""} className={`${inputClass} py-1.5`}>
-          <option value="">Minden kategória</option>
-          {CATEGORIES.map((c) => (
-            <option key={c.value} value={c.value}>
-              {c.label}
-            </option>
-          ))}
-        </select>
+        <MultiSelectFilter name="cat" options={CATEGORIES} selected={(filters.cat ?? "").split(",").filter(Boolean)} allLabel="Minden kategória" noun="kategória" />
         <select name="year" defaultValue={filters.year} className={`${inputClass} py-1.5`}>
           {[year + 1, year, year - 1, year - 2].map((y) => (
             <option key={y} value={y}>

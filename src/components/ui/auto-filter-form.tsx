@@ -22,11 +22,14 @@ export function AutoFilterForm({ action, className, children }: { action?: strin
   function apply() {
     const form = formRef.current;
     if (!form) return;
-    const params = new URLSearchParams();
+    // Ugyanaz a mezőnév többször (pl. több bejelölt kategória) → vesszővel összefűzve: cat=rent,utility
+    const values = new Map<string, string[]>();
     for (const [k, v] of new FormData(form)) {
       const s = String(v).trim();
-      if (s) params.set(k, s);
+      if (s) values.set(k, [...(values.get(k) ?? []), s]);
     }
+    const params = new URLSearchParams();
+    for (const [k, list] of values) params.set(k, list.join(","));
     const qs = params.toString();
     startTransition(() => router.replace(`${action ?? pathname}${qs ? `?${qs}` : ""}`, { scroll: false }));
   }

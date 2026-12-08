@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MultiSelectFilter } from "@/components/ui/multi-select-filter";
 import { AutoFilterForm } from "@/components/ui/auto-filter-form";
 import { ChevronLeft, ChevronRight, Paperclip, Receipt } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
@@ -46,7 +47,8 @@ export default async function ExpensesPage({
   // "all" = minden cég (felülírja az oldalsávban kiválasztottat)
   const companyParam = sp.company ?? (await getSelectedCompanyId()) ?? "all";
   const company = companyParam === "all" ? undefined : companyParam;
-  const cat = (EXPENSE_CATEGORY_VALUES as readonly string[]).includes(sp.cat ?? "") ? sp.cat! : "";
+  const cats = (sp.cat ?? "").split(",").filter((v) => (EXPENSE_CATEGORY_VALUES as readonly string[]).includes(v));
+  const cat = cats.join(",");
   const method = sp.method && sp.method in PAYMENT_METHOD_LABELS ? sp.method : "";
   const paidFilter = sp.paid === "yes" || sp.paid === "no" ? sp.paid : "";
   const q = sp.q?.trim().replace(/[%,()]/g, " ") ?? "";
@@ -70,7 +72,7 @@ export default async function ExpensesPage({
     .order("issue_date", { ascending: false })
     .order("created_at", { ascending: false });
   if (company) query = query.eq("company_id", company);
-  if (cat) query = query.eq("category", cat);
+  if (cats.length) query = query.in("category", cats);
   if (method) query = query.eq("payment_method", method);
   if (paidFilter === "yes") query = query.not("paid_date", "is", null);
   if (paidFilter === "no") query = query.is("paid_date", null);
@@ -178,14 +180,7 @@ export default async function ExpensesPage({
           </select>
         )}
         <input name="q" defaultValue={q} placeholder="Keresés (mire, kitől, számlaszám, megjegyzés)" className={`${inputClass} min-w-[220px] flex-1 py-1.5`} />
-        <select name="cat" defaultValue={cat} className={`${inputClass} w-auto py-1.5`}>
-          <option value="">Minden kategória</option>
-          {EXPENSE_CATEGORY_VALUES.map((v) => (
-            <option key={v} value={v}>
-              {categoryLabel(v)}
-            </option>
-          ))}
-        </select>
+        <MultiSelectFilter name="cat" options={EXPENSE_CATEGORY_VALUES.map((v) => ({ value: v, label: categoryLabel(v) }))} selected={cats} allLabel="Minden kategória" noun="kategória" />
         <select name="method" defaultValue={method} className={`${inputClass} w-auto py-1.5`}>
           <option value="">Minden fizetési mód</option>
           {Object.entries(PAYMENT_METHOD_LABELS).map(([v, l]) => (

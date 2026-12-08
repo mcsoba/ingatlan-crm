@@ -42,7 +42,8 @@ export async function loadInvoices(supabase: SupabaseClient, f: InvoiceFilters, 
     // "all" = minden cég (felülírja az oldalsávban kiválasztottat)
     if (f.company && f.company !== "all") query = query.eq("company_id", f.company);
     if (f.dir === "out" || f.dir === "in") query = query.eq("direction", f.dir);
-    if (f.cat) query = query.eq("category", f.cat);
+    const cats = (f.cat ?? "").split(",").filter(Boolean);
+    if (cats.length) query = query.in("category", cats);
     if (year && month) {
       const mm = String(month).padStart(2, "0");
       const last = new Date(Date.UTC(year, month, 0)).getUTCDate();

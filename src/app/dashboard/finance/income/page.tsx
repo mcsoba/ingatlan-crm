@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MultiSelectFilter } from "@/components/ui/multi-select-filter";
 import { AutoFilterForm } from "@/components/ui/auto-filter-form";
 import { ChevronLeft, ChevronRight, Wallet } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
@@ -45,7 +46,8 @@ export default async function IncomePage({
   const [y, m] = month.split("-").map(Number);
   const companyParam = sp.company ?? (await getSelectedCompanyId()) ?? "all";
   const company = companyParam === "all" ? undefined : companyParam;
-  const cat = CATEGORIES.some((c) => c.value === sp.cat) ? sp.cat! : "";
+  const cats = (sp.cat ?? "").split(",").filter((v) => CATEGORIES.some((c) => c.value === v));
+  const cat = cats.join(",");
   const got = sp.got === "yes" || sp.got === "no" ? sp.got : "";
   const q = sp.q?.trim().replace(/[%,()]/g, " ") ?? "";
   const keep = (patch: Record<string, string>) => {
@@ -66,7 +68,7 @@ export default async function IncomePage({
     .order("issue_date", { ascending: false })
     .order("created_at", { ascending: false });
   if (company) query = query.eq("company_id", company);
-  if (cat) query = query.eq("category", cat);
+  if (cats.length) query = query.in("category", cats);
   if (got === "yes") query = query.not("paid_date", "is", null);
   if (got === "no") query = query.is("paid_date", null);
   if (q) query = query.or(["description", "counterparty_name", "invoice_number", "notes", "location"].map((c) => `${c}.ilike.%${q}%`).join(","));
@@ -157,14 +159,7 @@ export default async function IncomePage({
           </select>
         )}
         <input name="q" defaultValue={q} placeholder="Keresés (kitől, mi után, számlaszám, cím)" className={`${inputClass} min-w-[220px] flex-1 py-1.5`} />
-        <select name="cat" defaultValue={cat} className={`${inputClass} w-auto py-1.5`}>
-          <option value="">Minden kategória</option>
-          {CATEGORIES.map((c) => (
-            <option key={c.value} value={c.value}>
-              {c.label}
-            </option>
-          ))}
-        </select>
+        <MultiSelectFilter name="cat" options={CATEGORIES} selected={cats} allLabel="Minden kategória" noun="kategória" />
         <select name="got" defaultValue={got} className={`${inputClass} w-auto py-1.5`}>
           <option value="">Megérkezett és várt is</option>
           <option value="yes">Csak megérkezett</option>
