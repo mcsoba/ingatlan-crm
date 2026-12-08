@@ -19,6 +19,9 @@ import {
   type Currency,
   type Direction,
   type InvoiceRow,
+  SZJA_MODE_LABELS,
+  szjaMode,
+  type SzjaMode,
 } from "@/lib/finance";
 
 type Option = { id: string; name: string };
@@ -71,12 +74,12 @@ export function InvoiceForm({
       ? amountText(invoice.gross_amount)
       : null,
   );
-  const [szja, setSzja] = useState(invoice?.szja_withheld ?? false);
+  const [szja, setSzja] = useState<SzjaMode>(invoice ? szjaMode(invoice) : "none");
 
   const netNum = parseAmount(net) ?? 0;
   const computed = computeGross(roundMoney(netNum, currency), rate === "" ? null : Number(rate), currency);
   const grossNum = grossOverride !== null ? (parseAmount(grossOverride) ?? 0) : computed.gross;
-  const withheld = direction === "in" && szja ? szjaAmount(grossNum, currency) : 0;
+  const withheld = direction === "in" && szja !== "none" ? szjaAmount(grossNum, currency) : 0;
 
   return (
     <form action={saveInvoice} className="flex flex-col gap-5">
@@ -241,22 +244,25 @@ export function InvoiceForm({
           </Field>
         </div>
         {direction === "in" && (
-          <label className="flex items-start gap-2 text-sm">
-            <input
-              type="checkbox"
-              name="szja_withheld"
-              checked={szja}
-              onChange={(e) => setSzja(e.target.checked)}
-              className="mt-0.5"
-            />
-            <span>
-              Magánszemély bérbeadó — SZJA-levonás (a díj 90%-ának 15%-a)
-              {szja && (
-                <span className="block text-xs text-muted">
-                  Levont SZJA: {formatMoney(withheld, currency)} · Ténylegesen fizetendő: {formatMoney(grossNum - withheld, currency)}
-                </span>
-              )}
-            </span>
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="text-xs text-muted">Bérleti díj utáni SZJA</span>
+            <select name="szja_mode" value={szja} onChange={(e) => setSzja(e.target.value as SzjaMode)} className={inputClass}>
+              {(Object.keys(SZJA_MODE_LABELS) as SzjaMode[]).map((m) => (
+                <option key={m} value={m}>
+                  {SZJA_MODE_LABELS[m]}
+                </option>
+              ))}
+            </select>
+            {szja === "withheld" && (
+              <span className="text-xs text-muted">
+                Levont SZJA: {formatMoney(withheld, currency)} · Ténylegesen fizetendő: {formatMoney(grossNum - withheld, currency)}
+              </span>
+            )}
+            {szja === "on_top" && (
+              <span className="text-xs text-muted">
+                A bérbeadónak: {formatMoney(grossNum, currency)} · SZJA a NAV-nak felül: {formatMoney(withheld, currency)} · Összes költség: {formatMoney(grossNum + withheld, currency)}
+              </span>
+            )}
           </label>
         )}
       </Card>

@@ -208,7 +208,7 @@ export default async function FinanceOverviewPage({
     if (inv.direction === "out") m.income += settledAmount(inv);
     else {
       m.expense += settledAmount(inv);
-      if (inv.szja_withheld) m.szja += szjaAmount(Number(inv.gross_amount));
+      if (inv.szja_withheld || inv.szja_on_top) m.szja += szjaAmount(Number(inv.gross_amount));
     }
   }
   const maxBar = Math.max(1, ...[...monthly.values()].flatMap((m) => [m.income, m.expense]));

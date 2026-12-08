@@ -21,6 +21,9 @@ import {
   type Direction,
   type Frequency,
   type ScheduleRow,
+  SZJA_MODE_LABELS,
+  szjaMode,
+  type SzjaMode,
 } from "@/lib/finance";
 
 function Field({ label, children, hint, className = "" }: { label: string; children: React.ReactNode; hint?: string; className?: string }) {
@@ -62,7 +65,7 @@ export function ScheduleForm({
   const [issueDay, setIssueDay] = useState(String(schedule?.issue_day ?? 2));
   const [paymentDays, setPaymentDays] = useState(String(schedule?.payment_days ?? 8));
   const [prorate, setProrate] = useState(schedule?.prorate ?? true);
-  const [szja, setSzja] = useState(schedule?.szja_withheld ?? false);
+  const [szja, setSzja] = useState<SzjaMode>(schedule ? szjaMode(schedule) : "none");
   // Új törzsnél régi szerződés esetén ne pótoljon visszamenőleg: alapból az aktuális hónaptól
   const [firstPeriod, setFirstPeriod] = useState("");
 
@@ -200,12 +203,19 @@ export function ScheduleForm({
         </div>
         <p className="text-sm text-muted">
           Bruttó: <span className="font-medium text-foreground">{formatMoney(gross, currency)}</span>
-          {direction === "in" && szja && <> · levont SZJA: {formatMoney(szjaAmount(gross, currency), currency)} · fizetendő: {formatMoney(gross - szjaAmount(gross, currency), currency)}</>}
+          {direction === "in" && szja === "withheld" && <> · levont SZJA: {formatMoney(szjaAmount(gross, currency), currency)} · fizetendő: {formatMoney(gross - szjaAmount(gross, currency), currency)}</>}
+          {direction === "in" && szja === "on_top" && <> · SZJA felül a NAV-nak: {formatMoney(szjaAmount(gross, currency), currency)} · összes költség: {formatMoney(gross + szjaAmount(gross, currency), currency)}</>}
         </p>
         {direction === "in" && (
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="szja_withheld" checked={szja} onChange={(e) => setSzja(e.target.checked)} />
-            Magánszemély bérbeadó — SZJA-levonás (a díj 90%-ának 15%-a)
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="text-xs text-muted">Bérleti díj utáni SZJA</span>
+            <select name="szja_mode" value={szja} onChange={(e) => setSzja(e.target.value as SzjaMode)} className={inputClass}>
+              {(Object.keys(SZJA_MODE_LABELS) as SzjaMode[]).map((m) => (
+                <option key={m} value={m}>
+                  {SZJA_MODE_LABELS[m]}
+                </option>
+              ))}
+            </select>
           </label>
         )}
       </Card>

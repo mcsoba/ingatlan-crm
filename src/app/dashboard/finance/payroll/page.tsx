@@ -91,9 +91,9 @@ export default async function PayrollPage({
     supabase.from("finance_company_people").select("id, name, role, position, start_date, end_date").eq("company_id", companyId).order("name"),
     supabase
       .from("finance_invoices")
-      .select("id, lodging_id, location, counterparty_name, period_start, issue_date, gross_amount, currency, paid_date")
+      .select("id, lodging_id, location, counterparty_name, period_start, issue_date, gross_amount, currency, paid_date, szja_on_top")
       .eq("company_id", companyId)
-      .eq("szja_withheld", true)
+      .or("szja_withheld.eq.true,szja_on_top.eq.true")
       .gte("issue_date", `${y - 1}-12-01`)
       .lte("issue_date", `${y + 1}-01-31`),
     supabase.from("finance_lodgings").select("id, address").eq("company_id", companyId),
@@ -330,7 +330,7 @@ export default async function PayrollPage({
 
       <Card className="overflow-x-auto p-0">
         <div className="border-b border-border px-4 py-3">
-          <h2 className="text-sm font-semibold">Bérleti díjakból levont SZJA — szállásonként</h2>
+          <h2 className="text-sm font-semibold">Bérleti díjak utáni SZJA — szállásonként</h2>
           <p className="text-xs text-muted">
             Magánszemély bérbeadóknál a bérleti díj 90%-a után 15% SZJA-t mi vonunk le és fizetünk be. A tételekből automatikusan számolva — a fenti SZJA-sorba ezt is bele kell számolni.
           </p>
@@ -343,7 +343,7 @@ export default async function PayrollPage({
             columns={[
               { label: "Szállás / bérbeadó", className: "px-4 py-2 font-medium" },
               { label: "Bérleti díj (bruttó)", className: "px-2 py-2 text-right font-medium", money: true },
-              { label: "Levont SZJA", className: "px-2 py-2 text-right font-medium", money: true },
+              { label: "SZJA (levont / felül)", className: "px-2 py-2 text-right font-medium", money: true },
               { label: "Bérbeadónak kifizetve", className: "px-4 py-2 font-medium" },
             ]}
             footer={
@@ -367,6 +367,7 @@ export default async function PayrollPage({
                       {r.place}
                     </Link>
                     {r.place !== r.counterparty_name && <div className="text-xs text-muted">{r.counterparty_name}</div>}
+                    {r.szja_on_top && <div className="text-xs text-muted">SZJA a díjon felül (a bérbeadó a teljes díjat kapja)</div>}
                   </td>
                   <td className="px-2 py-2 text-right tabular-nums">{formatMoney(Number(r.gross_amount), r.currency)}</td>
                   <td className="px-2 py-2 text-right font-medium tabular-nums">{formatMoney(r.szja, r.currency)}</td>
@@ -386,7 +387,7 @@ export default async function PayrollPage({
               <th className="px-4 py-2 font-medium">Hónap</th>
               <th className="px-2 py-2 text-right font-medium">Munkabérek</th>
               <th className="px-2 py-2 text-right font-medium">Adók, járulékok</th>
-              <th className="px-2 py-2 text-right font-medium">Bérleti díjakból levont SZJA</th>
+              <th className="px-2 py-2 text-right font-medium">Bérleti díjak utáni SZJA</th>
               <th className="px-4 py-2 text-right font-medium">Nyitott</th>
             </tr>
           </thead>

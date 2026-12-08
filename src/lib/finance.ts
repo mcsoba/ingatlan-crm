@@ -126,12 +126,14 @@ export type InvoiceRow = {
   vat_amount: number;
   gross_amount: number;
   szja_withheld: boolean;
+  /** SZJA a díjon felül (a bérbeadó a teljes díjat kapja, a cég külön fizeti a NAV-nak). */
+  szja_on_top: boolean;
   paid_amount: number | null;
   notes: string | null;
 };
 
 export const INVOICE_SELECT =
-  "id, company_id, schedule_id, partner_id, lodging_id, direction, doc_type, category, is_planned, invoice_number, counterparty_name, counterparty_tax_number, contact_id, property_id, location, description, period_start, period_end, issue_date, fulfillment_date, due_date, paid_date, bank_booked_date, payment_method, currency, net_amount, vat_rate, vat_amount, gross_amount, szja_withheld, paid_amount, notes";
+  "id, company_id, schedule_id, partner_id, lodging_id, direction, doc_type, category, is_planned, invoice_number, counterparty_name, counterparty_tax_number, contact_id, property_id, location, description, period_start, period_end, issue_date, fulfillment_date, due_date, paid_date, bank_booked_date, payment_method, currency, net_amount, vat_rate, vat_amount, gross_amount, szja_withheld, szja_on_top, paid_amount, notes";
 
 export type ScheduleRow = {
   id: string;
@@ -151,6 +153,7 @@ export type ScheduleRow = {
   net_amount: number;
   vat_rate: number | null;
   szja_withheld: boolean;
+  szja_on_top: boolean;
   payment_method: PaymentMethod;
   frequency: Frequency;
   start_date: string;
@@ -165,7 +168,7 @@ export type ScheduleRow = {
 };
 
 export const SCHEDULE_SELECT =
-  "id, company_id, partner_id, lodging_id, direction, doc_type, category, counterparty_name, counterparty_tax_number, contact_id, property_id, location, description, currency, net_amount, vat_rate, szja_withheld, payment_method, frequency, start_date, end_date, issue_day, payment_days, prorate, lead_days, active, next_period_start, notes";
+  "id, company_id, partner_id, lodging_id, direction, doc_type, category, counterparty_name, counterparty_tax_number, contact_id, property_id, location, description, currency, net_amount, vat_rate, szja_withheld, szja_on_top, payment_method, frequency, start_date, end_date, issue_day, payment_days, prorate, lead_days, active, next_period_start, notes";
 
 export type CompanyRow = {
   id: string;
@@ -285,6 +288,18 @@ export function szjaAmount(gross: number, currency: Currency = "HUF"): number {
 }
 
 /** Ténylegesen fizetendő összeg: SZJA-levonásnál a bruttó mínusz a levont adó. */
+export type SzjaMode = "none" | "withheld" | "on_top";
+export const SZJA_MODE_LABELS: Record<SzjaMode, string> = {
+  none: "Nincs SZJA",
+  withheld: "Magánszemély — SZJA-t a díjból levonjuk (90% × 15%)",
+  on_top: "Magánszemély — a teljes díjat kapja, az SZJA-t felül fizetjük (90% × 15%)",
+};
+export const szjaMode = (x: { szja_withheld: boolean; szja_on_top?: boolean | null }): SzjaMode => (x.szja_withheld ? "withheld" : x.szja_on_top ? "on_top" : "none");
+/** A NAV-nak fizetendő SZJA egy bérleti díj után (levont vagy felül fizetett), különben 0. */
+export function szjaDue(inv: { gross_amount: number | string; szja_withheld: boolean; szja_on_top?: boolean | null; currency?: Currency }): number {
+  return inv.szja_withheld || inv.szja_on_top ? szjaAmount(Number(inv.gross_amount), inv.currency ?? "HUF") : 0;
+}
+
 export function payableAmount(inv: Pick<InvoiceRow, "gross_amount" | "szja_withheld" | "currency">): number {
   const gross = Number(inv.gross_amount);
   return inv.szja_withheld ? gross - szjaAmount(gross, inv.currency) : gross;

@@ -68,6 +68,7 @@ export async function generateDueInvoices(client: SupabaseClient, today = todayI
         vat_amount: vat,
         gross_amount: gross,
         szja_withheld: s.szja_withheld,
+        szja_on_top: s.szja_on_top ?? false,
         notes: occ.ratio < 1 ? `Törthavi: ${Math.round(occ.ratio * 100)}% (${occ.periodStart} – ${occ.periodEnd})` : null,
       });
       cursor = nextPeriodStart(occ);
