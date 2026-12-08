@@ -28,7 +28,7 @@ export function bankMoves(rows: FlowInvoice[], cancelled: Set<string>): BankMove
         ? r.direction === "in"
           ? "Kp felvétel"
           : "Kp befizetés"
-        : ["bank", "salary", "tax", "loan"].includes(r.category)
+        : ["bank", "salary", "tax", "loan", "group_loan"].includes(r.category)
           ? categoryLabel(r.category)
           : r.counterparty_name;
     out.push({ id: r.id, date: r.bank_booked_date ?? r.paid_date, amount, group });

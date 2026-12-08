@@ -45,16 +45,17 @@ export const CATEGORIES: { value: string; label: string }[] = [
   { value: "bank", label: "Bankköltség" },
   { value: "cash", label: "Készpénz felvétel / befizetés" },
   { value: "loan", label: "Tagi kölcsön" },
+  { value: "group_loan", label: "Cégek közötti kölcsön" },
   { value: "commission", label: "Jutalék" },
   { value: "other", label: "Egyéb" },
 ];
 
 // Egyéb céges kiadások (a Kiadások fül és a gyors rögzítés ezeket mutatja) — a
 // bérleti díj, rezsi, kaució, bér és adó saját folyamatban fut.
-export const EXPENSE_CATEGORY_VALUES = ["supplies", "service", "machine", "bank", "cash", "loan", "commission", "other"] as const;
+export const EXPENSE_CATEGORY_VALUES = ["supplies", "service", "machine", "bank", "cash", "loan", "group_loan", "commission", "other"] as const;
 
 // Bevételek (a Bevételek fül gyors rögzítése) — számlával vagy anélkül befolyó pénz
-export const INCOME_CATEGORY_VALUES = ["rent", "utility", "deposit", "commission", "service", "machine", "loan", "other"] as const;
+export const INCOME_CATEGORY_VALUES = ["rent", "utility", "deposit", "commission", "service", "machine", "loan", "group_loan", "other"] as const;
 
 /**
  * A Bevételek / Kiadások gyors rögzítésében választható kategóriák: ami saját fülön rögzíthető,
@@ -69,7 +70,7 @@ export const INCOME_ENTRY_CATEGORY_VALUES = ["rent", "utility", "deposit", "comm
  * a belőle fizetett blokkok már költségek), a tagi kölcsön pedig követelés a taggal szemben.
  * Az összesítők (Áttekintés, Kiadások) ezeket nem számolják bele a bevételbe / kiadásba.
  */
-export const NON_PL_CATEGORIES = ["cash", "loan"] as const;
+export const NON_PL_CATEGORIES = ["cash", "loan", "group_loan"] as const;
 export function isProfitAndLoss(inv: { category: string }): boolean {
   return !(NON_PL_CATEGORIES as readonly string[]).includes(inv.category);
 }

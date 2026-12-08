@@ -8,6 +8,7 @@ import { deleteInvoiceRow } from "../actions";
 import { RowDelete } from "../row-delete";
 import { SortableTable } from "@/components/ui/sortable-table";
 import { LoanForm } from "./loan-form";
+import { GroupLoans } from "./group-loans";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
@@ -81,7 +82,7 @@ export default async function LoansPage({ searchParams }: { searchParams: Promis
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Tagi kölcsön"
-        description="A cég által a tagoknak adott kölcsönök és a visszafizetések — tagonként, mennyivel tartozik még a cégnek."
+        description="A cég által a tagoknak adott kölcsönök és a visszafizetések — tagonként, mennyivel tartozik még a cégnek. Lent: a saját cégek közötti kölcsönök."
       />
 
       {companies.length > 1 && (
@@ -176,6 +177,7 @@ export default async function LoansPage({ searchParams }: { searchParams: Promis
           />
         </Card>
       )}
+      <GroupLoans companyId={companyId} companies={companies.map((c) => ({ id: c.id, name: c.name }))} today={today} />
     </div>
   );
 }

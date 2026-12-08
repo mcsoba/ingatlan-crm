@@ -157,7 +157,7 @@ export default async function ExpensesPage({
           ))}
           {[...nonCost.entries()].map(([cat, sum]) => (
             <span key={cat} className="tabular-nums text-muted" title="Nem költség: belső átvezetés vagy követelés">
-              + {cat === "cash" ? "kp felvétel" : "tagi kölcsön"}: {formatMoney(sum)}
+              + {cat === "cash" ? "kp felvétel" : categoryLabel(cat).toLowerCase()}: {formatMoney(sum)}
             </span>
           ))}
           {unpaidCount > 0 && <Badge variant="danger">{unpaidCount} nincs kifizetve</Badge>}
