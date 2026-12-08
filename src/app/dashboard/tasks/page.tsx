@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AutoFilterForm } from "@/components/ui/auto-filter-form";
 import { ListChecks } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { ensureCurrentUserProfile } from "@/lib/agency";
@@ -114,7 +115,7 @@ export default async function TasksPage({
 
       <TaskQuickAdd members={members} currentUserId={profile.id} defaultAssignee={whoId ?? profile.id} />
 
-      <form className="flex flex-wrap gap-2">
+      <AutoFilterForm className="flex flex-wrap gap-2">
         <select name="who" defaultValue={who} className={inputClass}>
           <option value="me">Az enyéim</option>
           <option value="all">Az egész iroda</option>
@@ -138,15 +139,12 @@ export default async function TasksPage({
           <option value="viewing">Megtekintés</option>
           <option value="reminder">Emlékeztető</option>
         </select>
-        <button type="submit" className={buttonVariants("secondary")}>
-          Szűrés
-        </button>
         {hasFilters && (
           <Link href="/dashboard/tasks" className={buttonVariants("ghost")}>
             Törlés
           </Link>
         )}
-      </form>
+      </AutoFilterForm>
 
       {whoId && whoId !== profile.id && <p className="-mt-3 text-sm text-muted">{memberName(whoId)} teendői</p>}
 

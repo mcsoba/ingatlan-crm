@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AutoFilterForm } from "@/components/ui/auto-filter-form";
 import { Plus, Settings2, XCircle, Download } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { ensureCurrentUserProfile } from "@/lib/agency";
@@ -191,7 +192,7 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
         }
       />
 
-      <form action="/dashboard/pipeline" className="flex flex-wrap items-end gap-2">
+      <AutoFilterForm action="/dashboard/pipeline" className="flex flex-wrap items-end gap-2">
         <input name="q" defaultValue={q} placeholder="Keresés (ügyfél neve, ingatlan címe)" className={`${inputClass} min-w-[220px] flex-1 py-1.5`} />
         {memberOptions.length > 1 && (
           <select name="who" defaultValue={who} className={`${inputClass} w-auto py-1.5`}>
@@ -210,15 +211,12 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
           <option value="sale">Csak eladás</option>
           <option value="rent">Csak bérlés</option>
         </select>
-        <button type="submit" className={buttonVariants("secondary", "sm")}>
-          Szűrés
-        </button>
         {filtered && (
           <Link href="/dashboard/pipeline" className="text-xs text-muted hover:text-foreground">
             Szűrők törlése
           </Link>
         )}
-      </form>
+      </AutoFilterForm>
       {filtered && (
         <p className="-mt-3 text-xs text-muted">
           Szűrt nézet: {allDeals.filter((d) => d.status !== "lost").length} üzlet látszik.

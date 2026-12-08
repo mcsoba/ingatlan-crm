@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AutoFilterForm } from "@/components/ui/auto-filter-form";
 import { Plus, Search, Building2, Download } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { PropertiesGrid } from "./properties-grid";
@@ -111,7 +112,7 @@ export default async function PropertiesPage({
         }
       />
 
-      <form className="flex flex-wrap items-center gap-2">
+      <AutoFilterForm className="flex flex-wrap items-center gap-2">
         <div className="relative max-w-xs flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-subtle" />
           <input
@@ -158,9 +159,6 @@ export default async function PropertiesPage({
             ))}
           </select>
         )}
-        <button type="submit" className={buttonVariants("secondary")}>
-          Szűrés
-        </button>
         {hasFilters && (
           <Link
             href="/dashboard/properties"
@@ -169,7 +167,7 @@ export default async function PropertiesPage({
             Törlés
           </Link>
         )}
-      </form>
+      </AutoFilterForm>
 
       {!SIMPLE_MODE && (
         <SavedViewsBar

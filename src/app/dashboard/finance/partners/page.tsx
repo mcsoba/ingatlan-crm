@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AutoFilterForm } from "@/components/ui/auto-filter-form";
 import { Plus, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/ui/page-header";
@@ -54,7 +55,7 @@ export default async function PartnersPage({
         }
       />
 
-      <form className="flex flex-wrap items-end gap-2">
+      <AutoFilterForm className="flex flex-wrap items-end gap-2">
         <input name="q" defaultValue={q} placeholder="Keresés (név, adószám, kapcsolattartó, cím)" className={`${inputClass} min-w-[220px] flex-1 py-1.5`} />
         <select name="role" defaultValue={role} className={`${inputClass} w-auto py-1.5`}>
           {ROLE_FILTERS.map((r) => (
@@ -63,10 +64,7 @@ export default async function PartnersPage({
             </option>
           ))}
         </select>
-        <button type="submit" className={buttonVariants("secondary", "sm")}>
-          Szűrés
-        </button>
-      </form>
+      </AutoFilterForm>
 
       {partners.length === 0 ? (
         <EmptyState

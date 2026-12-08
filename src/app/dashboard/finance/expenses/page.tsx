@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AutoFilterForm } from "@/components/ui/auto-filter-form";
 import { ChevronLeft, ChevronRight, Paperclip, Receipt } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { ensureCurrentUserProfile } from "@/lib/agency";
@@ -164,7 +165,7 @@ export default async function ExpensesPage({
         </div>
       </div>
 
-      <form action="/dashboard/finance/expenses" className="flex flex-wrap items-end gap-2">
+      <AutoFilterForm action="/dashboard/finance/expenses" className="flex flex-wrap items-end gap-2">
         <input type="hidden" name="month" value={month} />
         {options.companies.length > 0 && (
           <select name="company" defaultValue={companyParam} className={`${inputClass} w-auto py-1.5`}>
@@ -198,15 +199,12 @@ export default async function ExpensesPage({
           <option value="yes">Csak kifizetett</option>
           <option value="no">Csak ki nem fizetett</option>
         </select>
-        <button type="submit" className={buttonVariants("secondary", "sm")}>
-          Szűrés
-        </button>
         {(cat || method || paidFilter || q) && (
           <Link href={`/dashboard/finance/expenses?month=${month}`} className="text-xs text-muted hover:text-foreground">
             Szűrők törlése
           </Link>
         )}
-      </form>
+      </AutoFilterForm>
 
       {!company && byCompany.size > 0 && (
         <div className="flex flex-wrap gap-2">

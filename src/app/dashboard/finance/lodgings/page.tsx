@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AutoFilterForm } from "@/components/ui/auto-filter-form";
 import { Home, Plus } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getSelectedCompanyId, listCompanies } from "@/lib/companies";
@@ -97,7 +98,7 @@ export default async function LodgingsPage({
         }
       />
 
-      <form className="flex flex-wrap items-end gap-2">
+      <AutoFilterForm className="flex flex-wrap items-end gap-2">
         {companies.length > 0 && (
           <select name="company" defaultValue={companyParam} className={`${inputClass} w-auto py-1.5`}>
             <option value="all">Minden cég</option>
@@ -113,10 +114,7 @@ export default async function LodgingsPage({
           <input type="checkbox" name="expiring" value="1" defaultChecked={expiring} />
           60 napon belül lejár{expiringCount > 0 && ` (${expiringCount})`}
         </label>
-        <button type="submit" className={buttonVariants("secondary", "sm")}>
-          Szűrés
-        </button>
-      </form>
+      </AutoFilterForm>
 
       {lodgings.length === 0 ? (
         <EmptyState

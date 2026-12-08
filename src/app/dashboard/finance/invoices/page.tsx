@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AutoFilterForm } from "@/components/ui/auto-filter-form";
 import { Check, Download, Plus, Receipt, Undo2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { generateDueInvoices } from "@/lib/finance-server";
@@ -176,7 +177,7 @@ export default async function FinanceInvoicesPage({
         })}
       </div>
 
-      <form className="flex flex-wrap items-end gap-2">
+      <AutoFilterForm className="flex flex-wrap items-end gap-2">
         {filters.dir && <input type="hidden" name="dir" value={filters.dir} />}
         {companies.length > 0 && (
           <select name="company" defaultValue={filters.company ?? "all"} className={`${inputClass} py-1.5`}>
@@ -219,10 +220,7 @@ export default async function FinanceInvoicesPage({
             </option>
           ))}
         </select>
-        <button type="submit" className={buttonVariants("secondary", "sm")}>
-          Szűrés
-        </button>
-      </form>
+      </AutoFilterForm>
 
       {invoices.length === 0 ? (
         <EmptyState
