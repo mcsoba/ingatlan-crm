@@ -4,7 +4,6 @@ import { fetchAll } from "@/lib/supabase/fetch-all";
 import { formatDate, formatMoney, formatSignedMoney } from "@/lib/finance";
 import { deleteInvoiceRow } from "../actions";
 import { RowDelete } from "../row-delete";
-import { GroupLoanForm } from "./group-loan-form";
 import { SortableTable } from "@/components/ui/sortable-table";
 import { Card } from "@/components/ui/card";
 
@@ -24,7 +23,7 @@ type Row = {
  * Cégek közötti kölcsön a kiválasztott cég szemszögéből: amit mi adtunk másik cégnek (a mi
  * nyilvántartásunkban) és amit más cégtől kaptunk (az ő nyilvántartásukban, a mi nevünkre).
  */
-export async function GroupLoans({ companyId, companies, today }: { companyId: string; companies: { id: string; name: string }[]; today: string }) {
+export async function GroupLoans({ companyId, companies }: { companyId: string; companies: { id: string; name: string }[] }) {
   const supabase = await createClient();
   const { data, error } = await fetchAll<Row>(() =>
     supabase
@@ -74,7 +73,7 @@ export async function GroupLoans({ companyId, companies, today }: { companyId: s
           ))}
         </div>
       )}
-      <GroupLoanForm companyId={companyId} others={companies.filter((c) => c.id !== companyId)} today={today} />
+      {rows.length === 0 && <p className="text-sm text-muted">Még nincs cégek közötti kölcsön — a fenti űrlapon a „Kivel?” mezőben válaszd a céget.</p>}
       {rows.length > 0 && (
         <SortableTable
           className="w-full min-w-[640px] text-sm"

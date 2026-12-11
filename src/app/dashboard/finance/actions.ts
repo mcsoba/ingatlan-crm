@@ -47,6 +47,19 @@ async function removeReceiptFiles(supabase: Awaited<ReturnType<typeof createClie
   if (paths.length) await supabase.storage.from("finance-receipts").remove(paths);
 }
 
+/**
+ * Gyorsrögzítő összege: nettó + ÁFA-kulcs → ÁFA és bruttó. Ha nincs nettó mező
+ * (régi űrlap), a „gross_amount” ÁFA nélküli összegként számít.
+ */
+function quickAmounts(fd: FormData, currency: Currency) {
+  const netInput = parseAmount(fd.get("net_amount")) ?? parseAmount(fd.get("gross_amount"));
+  if (netInput === null || netInput <= 0) throw new Error("Add meg az összeget");
+  const rate = fd.has("net_amount") ? vatRate(fd) : null;
+  const net = roundMoney(netInput, currency);
+  const { vat, gross } = computeGross(net, rate, currency);
+  return { net, rate, vat, gross };
+}
+
 function revalidateFinance() {
   revalidatePath("/dashboard/finance", "layout");
   revalidatePath("/dashboard");
@@ -248,11 +261,9 @@ export async function createQuickExpense(formData: FormData): Promise<string> {
   const companyId = text(formData, "company_id");
   const description = text(formData, "description");
   const issueDate = date(formData, "issue_date") ?? todayIso();
-  const gross = parseAmount(formData.get("gross_amount"));
   if (!companyId) throw new Error("Válaszd ki a céget");
   if (!description) throw new Error("Írd be, mire ment a pénz");
-  if (gross === null || gross <= 0) throw new Error("Add meg az összeget");
-  const amount = roundMoney(gross, currency);
+  const { net, rate, vat, gross: amount } = quickAmounts(formData, currency);
   const paidValue = text(formData, "paid");
   const paid = paidValue === "yes" || paidValue === "on";
   const paidDate = date(formData, "paid_date") ?? issueDate;
@@ -277,9 +288,9 @@ export async function createQuickExpense(formData: FormData): Promise<string> {
       paid_amount: paid ? amount : null,
       payment_method: method,
       currency,
-      net_amount: amount,
-      vat_rate: null,
-      vat_amount: 0,
+      net_amount: net,
+      vat_rate: rate,
+      vat_amount: vat,
       gross_amount: amount,
       notes: text(formData, "notes"),
       // Pénztár: készpénzes fizetésnél ki fizette (csak ha megadták — a 0049 migráció előtt a mező nem létezik)
@@ -305,12 +316,10 @@ export async function createQuickIncome(formData: FormData): Promise<string> {
   const description = text(formData, "description");
   const counterparty = text(formData, "counterparty_name");
   const issueDate = date(formData, "issue_date") ?? todayIso();
-  const gross = parseAmount(formData.get("gross_amount"));
   if (!companyId) throw new Error("Válaszd ki a céget");
   if (!description) throw new Error("Írd be, mi után jött a pénz");
-  if (!counterparty) throw new Error("Írd be, kitől jött a pénz");
-  if (gross === null || gross <= 0) throw new Error("Add meg az összeget");
-  const amount = roundMoney(gross, currency);
+  if (!counterparty) throw new Error("Írd be, kinek szól (ki fizet)");
+  const { net, rate, vat, gross: amount } = quickAmounts(formData, currency);
   const received = text(formData, "received") !== "no";
   const invoiceNumber = text(formData, "invoice_number");
 
@@ -334,9 +343,9 @@ export async function createQuickIncome(formData: FormData): Promise<string> {
       paid_amount: received ? amount : null,
       payment_method: oneOf(text(formData, "payment_method"), ["transfer", "card", "cash"] as const, "transfer"),
       currency,
-      net_amount: amount,
-      vat_rate: null,
-      vat_amount: 0,
+      net_amount: net,
+      vat_rate: rate,
+      vat_amount: vat,
       gross_amount: amount,
       notes: text(formData, "notes"),
     })

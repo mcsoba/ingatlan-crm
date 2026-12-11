@@ -7,7 +7,7 @@ import { PAYMENT_METHOD_LABELS, formatDate, formatMoney, formatSignedMoney, toda
 import { deleteInvoiceRow } from "../actions";
 import { RowDelete } from "../row-delete";
 import { SortableTable } from "@/components/ui/sortable-table";
-import { LoanForm } from "./loan-form";
+import { LoanMoveForm } from "./loan-move-form";
 import { GroupLoans } from "./group-loans";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
@@ -30,7 +30,7 @@ type LoanRow = {
 };
 
 /**
- * Tagi kölcsön: a cég kölcsönt ad a tagnak (kifizetés → a tag tartozik a cégnek), a tag
+ * Kölcsönök: tagi kölcsön (a cég kölcsönt ad a tagnak (kifizetés → a tag tartozik a cégnek), a tag
  * visszafizeti (befizetés → csökken a tartozás). Tagonként a fennálló tartozás.
  */
 export default async function LoansPage({ searchParams }: { searchParams: Promise<{ company?: string; person?: string }> }) {
@@ -81,8 +81,8 @@ export default async function LoansPage({ searchParams }: { searchParams: Promis
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        title="Tagi kölcsön"
-        description="A cég által a tagoknak adott kölcsönök és a visszafizetések — tagonként, mennyivel tartozik még a cégnek. Lent: a saját cégek közötti kölcsönök."
+        title="Kölcsönök"
+        description="Tagi kölcsönök (a cég ad kölcsönt a tagnak) és a saját cégek közötti kölcsönök egy helyen. Minden cégnél ugyanígy rögzíthető: válaszd ki, kivel történt a mozgás."
       />
 
       {companies.length > 1 && (
@@ -95,6 +95,18 @@ export default async function LoansPage({ searchParams }: { searchParams: Promis
         </div>
       )}
 
+      <Card className="flex flex-col gap-3 p-4">
+        <h2 className="text-sm font-semibold">Új kölcsönmozgás</h2>
+        <LoanMoveForm
+          companyId={companyId}
+          companyName={companies.find((c) => c.id === companyId)?.name ?? ""}
+          people={formPeople}
+          others={companies.filter((c) => c.id !== companyId).map((c) => ({ id: c.id, name: c.name }))}
+          today={today}
+        />
+      </Card>
+
+      <h2 className="-mb-1 text-sm font-semibold">Tagi kölcsönök</h2>
       {cards.length > 0 && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Card className="flex flex-col gap-1 p-4">
@@ -124,13 +136,8 @@ export default async function LoansPage({ searchParams }: { searchParams: Promis
         </div>
       )}
 
-      <Card className="flex flex-col gap-3 p-4">
-        <h2 className="text-sm font-semibold">Új mozgás</h2>
-        <LoanForm companyId={companyId} people={formPeople} today={today} />
-      </Card>
-
       {list.length === 0 ? (
-        <EmptyState icon={HandCoins} title="Még nincs tagi kölcsön" description="A fenti űrlappal rögzítheted a kiadott kölcsönt vagy a visszafizetést." />
+        <EmptyState icon={HandCoins} title="Még nincs tagi kölcsön" description="A fenti űrlapon a „Kivel?” mezőben válaszd a tagot." />
       ) : (
         <Card className="overflow-x-auto p-0">
           <SortableTable
@@ -177,7 +184,7 @@ export default async function LoansPage({ searchParams }: { searchParams: Promis
           />
         </Card>
       )}
-      <GroupLoans companyId={companyId} companies={companies.map((c) => ({ id: c.id, name: c.name }))} today={today} />
+      <GroupLoans companyId={companyId} companies={companies.map((c) => ({ id: c.id, name: c.name }))} />
     </div>
   );
 }

@@ -25,7 +25,8 @@ export function CompanySwitcher({ companies, selectedId }: { companies: Company[
             : `${COMPANY_COOKIE}=; path=/; max-age=0`;
           startTransition(() => router.refresh());
         }}
-        className="min-w-0 flex-1 bg-transparent text-sm outline-none [&>option]:text-black"
+        style={{ colorScheme: "dark" }}
+        className="min-w-0 flex-1 bg-transparent text-sm outline-none [&>option]:bg-sidebar [&>option]:text-sidebar-foreground"
         aria-label="Cég kiválasztása"
       >
         <option value="">Összes cég</option>

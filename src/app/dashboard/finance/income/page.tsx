@@ -158,7 +158,7 @@ export default async function IncomePage({
             ))}
           </select>
         )}
-        <input name="q" defaultValue={q} placeholder="Keresés (kitől, mi után, számlaszám, cím)" className={`${inputClass} min-w-[220px] flex-1 py-1.5`} />
+        <input name="q" defaultValue={q} placeholder="Keresés (kinek, mi után, számlaszám, cím)" className={`${inputClass} min-w-[220px] flex-1 py-1.5`} />
         <MultiSelectFilter name="cat" options={CATEGORIES} selected={cats} allLabel="Minden kategória" noun="kategória" />
         <select name="got" defaultValue={got} className={`${inputClass} w-auto py-1.5`}>
           <option value="">Megérkezett és várt is</option>
@@ -189,10 +189,11 @@ export default async function IncomePage({
       ) : (
         <Card className="overflow-x-auto p-0">
           <SortableTable
-            className="w-full min-w-[760px] text-sm"
+            className="w-full min-w-[880px] text-sm"
             columns={[
               { label: "Dátum", className: "px-4 py-2 font-medium" },
-              { label: "Kitől · mi után", className: "px-2 py-2 font-medium" },
+              { label: "Kinek · mi után", className: "px-2 py-2 font-medium" },
+              { label: "Számlaszám", className: "px-2 py-2 font-medium", kind: "text" },
               { label: "Cég", className: "px-2 py-2 font-medium" },
               { label: "Kategória", className: "px-2 py-2 font-medium" },
               { label: "Állapot", className: "px-2 py-2 font-medium", kind: "text" },
@@ -208,6 +209,7 @@ export default async function IncomePage({
                   values: [
                     i.issue_date,
                     i.counterparty_name,
+                    i.invoice_number ?? "",
                     companyName.get(i.company_id),
                     categoryLabel(i.category),
                     i.is_planned ? "1" : late ? "2" : i.paid_date ? `4 ${i.paid_date}` : `3 ${i.due_date ?? ""}`,
@@ -224,9 +226,18 @@ export default async function IncomePage({
                       <Link href={href} className="font-medium text-foreground hover:underline">
                         {i.counterparty_name}
                       </Link>
-                      <div className="text-xs text-muted">
-                        {[i.description, i.invoice_number].filter(Boolean).join(" · ")}
-                      </div>
+                      <div className="text-xs text-muted">{i.description}</div>
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-2 text-xs tabular-nums">
+                      {i.invoice_number ? (
+                        <Link href={href} className="hover:underline">
+                          {i.invoice_number}
+                        </Link>
+                      ) : i.is_planned ? (
+                        <span className="text-warning">még nincs</span>
+                      ) : (
+                        <span className="text-muted-subtle">—</span>
+                      )}
                     </td>
                     <td className="px-2 py-2 text-xs">{companyName.get(i.company_id)}</td>
                     <td className="px-2 py-2 text-xs">{categoryLabel(i.category)}</td>

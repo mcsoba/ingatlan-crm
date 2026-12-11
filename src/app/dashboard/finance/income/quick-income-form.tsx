@@ -7,6 +7,7 @@ import { createQuickIncome } from "../actions";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { inputClass } from "@/components/ui/styles";
+import { NetVatGrossFields } from "../vat-fields";
 import { INCOME_ENTRY_CATEGORY_VALUES, PAYMENT_METHOD_LABELS, categoryLabel } from "@/lib/finance";
 
 function Field({ label, children, className = "" }: { label: string; children: React.ReactNode; className?: string }) {
@@ -36,6 +37,8 @@ export function QuickIncomeForm({
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [received, setReceived] = useState(true);
+  // Az összeg-blokk újraindítása mentés után (nettó, ÁFA, pénznem alaphelyzetbe)
+  const [amountKey, setAmountKey] = useState(0);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -47,10 +50,11 @@ export function QuickIncomeForm({
       await createQuickIncome(fd);
       setSaved(`Rögzítve: ${fd.get("counterparty_name")} — ${fd.get("description")}`);
       // Cég, dátum, mód marad (sorozatos rögzítéshez), a többi ürül
-      for (const name of ["description", "counterparty_name", "gross_amount", "invoice_number", "notes", "due_date", "paid_date"]) {
+      for (const name of ["description", "counterparty_name", "invoice_number", "notes", "due_date", "paid_date"]) {
         const el = formRef.current?.elements.namedItem(name) as HTMLInputElement | null;
         if (el) el.value = "";
       }
+      setAmountKey((k) => k + 1);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Nem sikerült menteni");
@@ -63,7 +67,7 @@ export function QuickIncomeForm({
     <Card className="p-4">
       <form ref={formRef} onSubmit={submit} className="flex flex-col gap-3">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Kitől? *">
+          <Field label="Kinek? *">
             <input name="counterparty_name" required list="income-partners" placeholder="pl. bérlő cég, ügyfél neve" className={inputClass} />
             <datalist id="income-partners">
               {partners.map((p) => (
@@ -74,17 +78,6 @@ export function QuickIncomeForm({
           <Field label="Mi után? *" className="sm:col-span-2">
             <input name="description" required placeholder="pl. novemberi bérleti díj, kaució, jutalék" className={inputClass} />
           </Field>
-          <Field label="Összeg *">
-            <div className="flex gap-1.5">
-              <input name="gross_amount" required inputMode="decimal" placeholder="0" className={`${inputClass} min-w-0 flex-1`} />
-              <select name="currency" defaultValue="HUF" className={`${inputClass} w-20 px-2`}>
-                <option value="HUF">Ft</option>
-                <option value="EUR">€</option>
-              </select>
-            </div>
-          </Field>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Melyik cégünkhöz">
             <select name="company_id" required defaultValue={defaultCompanyId ?? companies[0]?.id} className={inputClass}>
               {companies.map((c) => (
@@ -94,6 +87,9 @@ export function QuickIncomeForm({
               ))}
             </select>
           </Field>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <NetVatGrossFields key={amountKey} defaultRate="0" />
           <Field label="Kategória">
             <select name="category" defaultValue="rent" className={inputClass}>
               {INCOME_ENTRY_CATEGORY_VALUES.map((v) => (
@@ -103,6 +99,8 @@ export function QuickIncomeForm({
               ))}
             </select>
           </Field>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Hogyan jött">
             <select name="payment_method" defaultValue="transfer" className={inputClass}>
               {Object.entries(PAYMENT_METHOD_LABELS).map(([v, l]) => (

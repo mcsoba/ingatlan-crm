@@ -16,9 +16,13 @@ const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
  */
 export async function createGroupLoanMove(formData: FormData) {
   const profile = await requireOwnerOrAdmin();
-  const companyId = str(formData, "company_id");
-  const otherId = str(formData, "other_company_id");
-  const kind = str(formData, "kind") === "repay" ? "repay" : "lend";
+  const rawKind = str(formData, "kind");
+  // „Kölcsönt kapunk” / „Visszafizetjük”: a kölcsönadó (másik) cégnél rögzítjük, így a nyilvántartás
+  // mindig a kölcsönadónál van, de bármelyik cég oldaláról beírható
+  const fromBorrower = rawKind === "borrow" || rawKind === "payback";
+  const companyId = str(formData, fromBorrower ? "other_company_id" : "company_id");
+  const otherId = str(formData, fromBorrower ? "company_id" : "other_company_id");
+  const kind = rawKind === "repay" || rawKind === "payback" ? "repay" : "lend";
   const amount = parseAmount(formData.get("amount"));
   const day = DATE_RE.test(str(formData, "date")) ? str(formData, "date") : todayIso();
   if (!UUID_RE.test(companyId) || !UUID_RE.test(otherId)) throw new Error("Válaszd ki a cégeket");
@@ -41,7 +45,7 @@ export async function createGroupLoanMove(formData: FormData) {
     due_date: day,
     paid_date: day,
     paid_amount: gross,
-    payment_method: "transfer",
+    payment_method: str(formData, "payment_method") === "cash" ? "cash" : "transfer",
     currency: "HUF",
     net_amount: gross,
     vat_rate: null,

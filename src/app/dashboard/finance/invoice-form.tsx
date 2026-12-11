@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { saveInvoice } from "./actions";
+import { VatRateInput } from "./vat-fields";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { HelpTooltip } from "@/components/ui/help-tooltip";
@@ -222,13 +223,7 @@ export function InvoiceForm({
             <input name="net_amount" inputMode="decimal" value={net} onChange={(e) => setNet(e.target.value)} className={inputClass} />
           </Field>
           <Field label="ÁFA-kulcs" help="Lakásbérleti díj általában ÁFA-mentes (0% / AAM). Magánszemély bérbeadónál: „Nincs ÁFA”. A legtöbb szolgáltatás és termék 27%.">
-            <select name="vat_rate" value={rate} onChange={(e) => setRate(e.target.value)} className={inputClass}>
-              {VAT_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
+            <VatRateInput value={rate} onChange={setRate} options={VAT_OPTIONS} />
           </Field>
           <Field label="ÁFA">
             <input disabled value={formatMoney(grossNum - roundMoney(netNum, currency), currency)} className={`${inputClass} opacity-70`} />

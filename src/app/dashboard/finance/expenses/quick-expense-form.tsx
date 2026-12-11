@@ -8,6 +8,7 @@ import { uploadReceipt } from "../receipt-upload";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { inputClass } from "@/components/ui/styles";
+import { NetVatGrossFields } from "../vat-fields";
 import { EXPENSE_ENTRY_CATEGORY_VALUES, PAYMENT_METHOD_LABELS, categoryLabel } from "@/lib/finance";
 
 function Field({ label, children, className = "" }: { label: string; children: React.ReactNode; className?: string }) {
@@ -47,6 +48,8 @@ export function QuickExpenseForm({
   const [method, setMethod] = useState("card");
   const [companyId, setCompanyId] = useState(defaultCompanyId ?? companies[0]?.id ?? "");
   const companyPeople = people.filter((p) => p.company_id === companyId);
+  // Az összeg-blokk újraindítása mentés után (nettó, ÁFA, pénznem alaphelyzetbe)
+  const [amountKey, setAmountKey] = useState(0);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -66,11 +69,12 @@ export function QuickExpenseForm({
       }
       setSaved(`Rögzítve: ${fd.get("description")}${receiptError}`);
       // Cég, dátum és fizetési mód marad (sorozatos rögzítéshez), a többi ürül
-      for (const name of ["description", "counterparty_name", "gross_amount", "invoice_number", "notes", "fulfillment_date", "due_date", "paid_date"]) {
+      for (const name of ["description", "counterparty_name", "invoice_number", "notes", "fulfillment_date", "due_date", "paid_date"]) {
         const el = formRef.current?.elements.namedItem(name) as HTMLInputElement | null;
         if (el) el.value = "";
       }
       setFiles([]);
+      setAmountKey((k) => k + 1);
       if (fileRef.current) fileRef.current.value = "";
       router.refresh();
     } catch (err) {
@@ -95,17 +99,6 @@ export function QuickExpenseForm({
               ))}
             </datalist>
           </Field>
-          <Field label="Összeg (bruttó) *">
-            <div className="flex gap-1.5">
-              <input name="gross_amount" required inputMode="decimal" placeholder="0" className={`${inputClass} min-w-0 flex-1`} />
-              <select name="currency" defaultValue="HUF" className={`${inputClass} w-20 px-2`}>
-                <option value="HUF">Ft</option>
-                <option value="EUR">€</option>
-              </select>
-            </div>
-          </Field>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Cég">
             <select name="company_id" required value={companyId} onChange={(e) => setCompanyId(e.target.value)} className={inputClass}>
               {companies.map((c) => (
@@ -115,6 +108,9 @@ export function QuickExpenseForm({
               ))}
             </select>
           </Field>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <NetVatGrossFields key={amountKey} defaultRate="27" />
           <Field label="Kategória">
             <select name="category" defaultValue="supplies" className={inputClass}>
               {EXPENSE_ENTRY_CATEGORY_VALUES.map((v) => (
@@ -124,6 +120,8 @@ export function QuickExpenseForm({
               ))}
             </select>
           </Field>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Fizetés módja">
             <select name="payment_method" value={method} onChange={(e) => setMethod(e.target.value)} className={inputClass}>
               {Object.entries(PAYMENT_METHOD_LABELS).map(([v, l]) => (
