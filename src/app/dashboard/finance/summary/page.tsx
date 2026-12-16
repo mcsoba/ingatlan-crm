@@ -9,6 +9,9 @@ import { Card } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { inputClass } from "@/components/ui/styles";
+import { loadEurRates } from "@/lib/mnb";
+
+const formatRate = (r: number) => r.toLocaleString("hu-HU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 import {
   CATEGORIES,
   INVOICE_SELECT,
@@ -32,7 +35,8 @@ export const dynamic = "force-dynamic";
 const MONTH_NAMES = ["január", "február", "március", "április", "május", "június", "július", "augusztus", "szeptember", "október", "november", "december"];
 const SHORT_MONTHS = ["jan", "feb", "márc", "ápr", "máj", "jún", "júl", "aug", "szept", "okt", "nov", "dec"];
 const TOTAL = "__total";
-const DEFAULT_EUR_RATE = 390;
+// Csak ha az MNB nem érhető el és kézi árfolyam sincs megadva
+const FALLBACK_EUR_RATE = 370;
 
 /** Összeg cégenként (+ összesen) egy sorhoz */
 type Cells = Map<string, number>;
@@ -78,8 +82,9 @@ export default async function SummaryPage({
   const rangeEnd = yearView ? `${y}-12-31` : `${month}-${daysInMonth(y, m)}`;
   const basis = sp.basis === "all" ? "all" : "paid";
   // Euró → forint a közös összesítőhöz (átírható; a pontos könyvelési árfolyam tételenként eltérhet)
+  // Alapból az MNB hivatalos napi árfolyama tételenként; kézzel megadott árfolyam felülírja
   const rateNum = Number((sp.rate ?? "").replace(",", "."));
-  const rate = Number.isFinite(rateNum) && rateNum > 100 && rateNum < 1000 ? rateNum : DEFAULT_EUR_RATE;
+  const manualRate = Number.isFinite(rateNum) && rateNum > 100 && rateNum < 1000 ? rateNum : null;
 
   const companies = await listCompanies();
   if (!companies.length) return <EmptyState icon={Building} title="Még nincs cég felvéve" description="Előbb vedd fel a cégeket a Cégek fülön." />;
@@ -90,10 +95,10 @@ export default async function SummaryPage({
   const columns = shown.length > 1 ? [...shown.map((c) => ({ id: c.id, name: c.name })), { id: TOTAL, name: "Összesen" }] : [{ id: shown[0].id, name: shown[0].name }];
   const companyParamOut = shown.length > 1 ? "all" : shown[0].id;
   const link = (patch: Record<string, string>) =>
-    `/dashboard/finance/summary?${new URLSearchParams({ month, company: companyParamOut, basis, ...(rate !== DEFAULT_EUR_RATE ? { rate: String(rate) } : {}), ...patch })}`;
+    `/dashboard/finance/summary?${new URLSearchParams({ month, company: companyParamOut, basis, ...(manualRate ? { rate: String(manualRate) } : {}), ...patch })}`;
 
   const supabase = await createClient();
-  const [invRes, balRes, extras] = await Promise.all([
+  const [invRes, balRes, extras, mnb] = await Promise.all([
     fetchAll<InvoiceRow>(() =>
       supabase
         .from("finance_invoices")
@@ -104,8 +109,12 @@ export default async function SummaryPage({
     ),
     supabase.from("finance_bank_balances").select("company_id, balance_date, balance").lte("balance_date", rangeEnd).order("balance_date", { ascending: false }),
     loadInvoiceExtras(supabase),
+    manualRate ? Promise.resolve(null) : loadEurRates(rangeStart, rangeEnd, today),
   ]);
   if (invRes.error) throw invRes.error;
+  /** Ft/€ az adott napon: kézi árfolyam, különben az MNB napi árfolyama */
+  const eurRate = (day: string) => manualRate ?? mnb?.on(day) ?? FALLBACK_EUR_RATE;
+  const eurUsed = { eur: 0, huf: 0 }; // a ténylegesen alkalmazott átlagárfolyamhoz
 
   // Melyik napra esik a tétel a választott nézetben (null = nem tartozik az időszakba)
   const dayOf = (i: InvoiceRow): string | null => {
@@ -114,8 +123,10 @@ export default async function SummaryPage({
     return d >= rangeStart && d <= rangeEnd ? d : null;
   };
 
-  // Devizánként külön kimutatás; év nézetben havi bontás is (forintban)
+  // Devizánként külön kimutatás + egy közös, forintra átszámolt (tételenként a saját napi árfolyamán);
+  // év nézetben havi bontás is (forintra átszámolva)
   const ledgers = new Map<Currency, Ledger>();
+  const combined = emptyLedger();
   const monthly = new Map<string, { income: number; expense: number; other: number }>();
   for (const i of invRes.data) {
     if (!shownIds.has(i.company_id) || extras.cancelled.has(i.id)) continue;
@@ -127,20 +138,30 @@ export default async function SummaryPage({
     const mm = monthly.get(day.slice(0, 7)) ?? { income: 0, expense: 0, other: 0 };
     // A kp felvétel / befizetés a bank és a pénztár közti átvezetés: a cég pénzét nem változtatja
     if (i.category === "cash") continue;
+    const factor = i.currency === "EUR" ? eurRate(day) : 1;
+    const hufAmount = amount * factor;
+    if (i.currency === "EUR") {
+      eurUsed.eur += Math.abs(amount);
+      eurUsed.huf += Math.abs(hufAmount);
+    }
     if (!isProfitAndLoss(i) || i.category === "deposit") {
       const signed = i.direction === "out" ? amount : -amount;
       add(cellsOf(led.other, i.category), i.company_id, signed);
-      mm.other += i.currency === "HUF" ? signed : 0;
+      add(cellsOf(combined.other, i.category), i.company_id, signed * factor);
+      mm.other += signed * factor;
     } else if (i.direction === "out") {
       add(cellsOf(led.income, i.category), i.company_id, amount);
-      mm.income += i.currency === "HUF" ? amount : 0;
+      add(cellsOf(combined.income, i.category), i.company_id, hufAmount);
+      mm.income += hufAmount;
     } else {
       add(cellsOf(led.expense, i.category), i.company_id, amount);
-      mm.expense += i.currency === "HUF" ? amount : 0;
+      add(cellsOf(combined.expense, i.category), i.company_id, hufAmount);
+      mm.expense += hufAmount;
       if (i.szja_withheld || i.szja_on_top) add(led.szja, i.company_id, szjaAmount(Number(i.gross_amount), i.currency));
     }
-    if (i.currency === "HUF") monthly.set(day.slice(0, 7), mm);
+    monthly.set(day.slice(0, 7), mm);
   }
+  const avgRate = eurUsed.eur > 0 ? eurUsed.huf / eurUsed.eur : null;
   if (!ledgers.has("HUF")) ledgers.set("HUF", emptyLedger());
 
   // Bankszámla: a legutolsó rögzített egyenleg az időszak végéig (cégenként)
@@ -210,8 +231,7 @@ export default async function SummaryPage({
       {ledgers.has("EUR") &&
         (() => {
           // Mindkét deviza együtt, forintra átszámolva
-          const conv = (pick: (led: Ledger, col: string) => number, col: string) =>
-            [...ledgers.entries()].reduce((s, [cur, led]) => s + pick(led, col) * (cur === "EUR" ? rate : 1), 0);
+          const conv = (pick: (led: Ledger, col: string) => number, col: string) => pick(combined, col);
           const rows: { label: string; pick: (led: Ledger, col: string) => number; tone?: string; signed?: boolean; strong?: boolean }[] = [
             { label: "Bevételek", pick: (l, c) => sumOf(l.income, c), tone: "text-success" },
             { label: "Költségek", pick: (l, c) => sumOf(l.expense, c), tone: "text-danger" },
@@ -228,11 +248,23 @@ export default async function SummaryPage({
                   <input type="hidden" name="company" value={companyParamOut} />
                   <input type="hidden" name="basis" value={basis} />
                   <label htmlFor="eur-rate">1 € =</label>
-                  <input id="eur-rate" name="rate" defaultValue={String(rate)} inputMode="decimal" className={`${inputClass} w-20 py-1 text-right`} />
+                  <input
+                    id="eur-rate"
+                    name="rate"
+                    defaultValue={manualRate ? String(manualRate) : ""}
+                    placeholder={mnb ? String(Math.round(mnb.latest.rate * 100) / 100).replace(".", ",") : "pl. 370"}
+                    inputMode="decimal"
+                    className={`${inputClass} w-20 py-1 text-right`}
+                  />
                   <span>Ft</span>
                   <button type="submit" className={buttonVariants("secondary", "sm")}>
-                    Számol
+                    Kézi árfolyammal
                   </button>
+                  {manualRate && (
+                    <Link href={link({ rate: "" })} className="text-accent hover:underline">
+                      vissza az MNB árfolyamra
+                    </Link>
+                  )}
                 </form>
               </div>
               <table className="w-full min-w-[640px] text-sm">
@@ -262,7 +294,14 @@ export default async function SummaryPage({
                   ))}
                 </tbody>
               </table>
-              <p className="px-4 pb-3 text-[11px] text-muted">Az euró tételek {formatMoney(rate)}/€ árfolyamon számolva — a részletek devizánként lent.</p>
+              <p className="px-4 pb-3 text-[11px] text-muted">
+                {manualRate
+                  ? `Az euró tételek kézi árfolyamon (${formatRate(manualRate)} Ft/€) számolva.`
+                  : mnb
+                    ? `Az euró tételek tételenként az MNB hivatalos napi árfolyamán számolva (${basis === "paid" ? "a kifizetés napján" : "a tétel napján; jövőbeli tételnél a legutolsó árfolyamon"}) — átlagosan ${avgRate ? formatRate(avgRate) : "–"} Ft/€; legutolsó MNB árfolyam: ${formatRate(mnb.latest.rate)} Ft/€ (${formatDate(mnb.latest.date)}).`
+                    : `Az MNB árfolyam most nem érhető el — becsült ${formatRate(FALLBACK_EUR_RATE)} Ft/€ árfolyamon számolva; adj meg kézi árfolyamot.`}{" "}
+                A részletek devizánként lent.
+              </p>
             </Card>
           );
         })()}
@@ -440,7 +479,7 @@ export default async function SummaryPage({
       {yearView && monthly.size > 0 && (
         <Card className="overflow-x-auto p-0">
           <div className="px-4 pt-3 text-sm font-semibold">
-            Havi bontás ({shown.length > 1 ? "minden cég együtt" : shown[0].name}, forintban)
+            Havi bontás ({shown.length > 1 ? "minden cég együtt" : shown[0].name}, {ledgers.has("EUR") ? "forintra átszámolva, euróval együtt" : "forintban"})
           </div>
           <table className="w-full min-w-[640px] text-sm">
             <thead>
