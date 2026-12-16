@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { MultiSelectFilter } from "@/components/ui/multi-select-filter";
+import { SearchSelectFilter } from "@/components/ui/search-select-filter";
 import { AutoFilterForm } from "@/components/ui/auto-filter-form";
 import { ChevronLeft, ChevronRight, Paperclip, Receipt } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
@@ -291,22 +292,22 @@ export default async function ExpensesPage({
           </select>
         )}
         <input name="q" defaultValue={q} placeholder="Keresés (mire, kinek, számlaszám, cím, megjegyzés)" className={`${inputClass} min-w-[220px] flex-1 py-1.5`} />
-        <select name="partner" defaultValue={partner} className={`${inputClass} w-auto max-w-[240px] py-1.5`}>
-          <option value="">Minden partner</option>
-          {partnerNames.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </select>
-        <select name="lodging" defaultValue={lodging} className={`${inputClass} w-auto max-w-[260px] py-1.5`}>
-          <option value="">Minden szállás</option>
-          {lodgingOptions.map((l) => (
-            <option key={l.id} value={l.id}>
-              {l.address}
-            </option>
-          ))}
-        </select>
+        <SearchSelectFilter
+          name="partner"
+          value={partner}
+          options={partnerNames.map((p) => ({ value: p, label: p }))}
+          allLabel="Minden partner"
+          placeholder="Partner keresése…"
+          className="w-[240px]"
+        />
+        <SearchSelectFilter
+          name="lodging"
+          value={lodging}
+          options={lodgingOptions.map((l) => ({ value: l.id, label: l.address }))}
+          allLabel="Minden szállás"
+          placeholder="Szállás keresése (pl. Komlóssy)…"
+          className="w-[260px]"
+        />
         <MultiSelectFilter name="cat" options={EXPENSE_CATEGORY_VALUES.map((v) => ({ value: v, label: categoryLabel(v) }))} selected={cats} allLabel="Minden kategória" noun="kategória" />
         <select name="method" defaultValue={method} className={`${inputClass} w-auto py-1.5`}>
           <option value="">Minden fizetési mód</option>
