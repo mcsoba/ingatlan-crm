@@ -2,7 +2,7 @@ import Link from "next/link";
 import { MultiSelectFilter } from "@/components/ui/multi-select-filter";
 import { SearchSelectFilter } from "@/components/ui/search-select-filter";
 import { AutoFilterForm } from "@/components/ui/auto-filter-form";
-import { ChevronLeft, ChevronRight, Paperclip, Receipt } from "lucide-react";
+import { ChevronLeft, ChevronRight, Filter, Paperclip, Receipt } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import { ensureCurrentUserProfile } from "@/lib/agency";
@@ -431,8 +431,16 @@ export default async function ExpensesPage({
                       {e.is_planned && <div className="text-[11px] font-medium text-warning">várható (törzsből)</div>}
                     </td>
                     <td className="max-w-[320px] px-2 py-2">
-                      <Link href={keep({ partner: e.counterparty_name })} className="font-medium text-foreground hover:underline" title="Csak ennek a partnernek a kiadásai">
+                      <Link href={href} className="font-medium text-foreground hover:underline" title="Adatlap megnyitása">
                         {e.counterparty_name}
+                      </Link>
+                      <Link
+                        href={keep({ partner: e.counterparty_name })}
+                        className="ml-1 inline-flex align-middle text-muted-subtle hover:text-accent"
+                        title="Csak ennek a partnernek a kiadásai"
+                        aria-label={`Szűrés erre a partnerre: ${e.counterparty_name}`}
+                      >
+                        <Filter className="h-3 w-3" />
                       </Link>
                       {e.counterparty_name !== e.description && (
                         <div className="text-xs text-muted">

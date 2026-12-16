@@ -2,7 +2,7 @@ import Link from "next/link";
 import { MultiSelectFilter } from "@/components/ui/multi-select-filter";
 import { SearchSelectFilter } from "@/components/ui/search-select-filter";
 import { AutoFilterForm } from "@/components/ui/auto-filter-form";
-import { ChevronLeft, ChevronRight, Wallet } from "lucide-react";
+import { ChevronLeft, ChevronRight, Filter, Wallet } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import { getSelectedCompanyId } from "@/lib/companies";
@@ -315,8 +315,16 @@ export default async function IncomePage({
                       {listDate(i) !== i.issue_date && <div className="text-[11px] text-muted">előre, {formatDate(i.period_start)}-tól</div>}
                     </td>
                     <td className="max-w-[320px] px-2 py-2">
-                      <Link href={keep({ partner: i.counterparty_name })} className="font-medium text-foreground hover:underline" title="Csak ennek a partnernek a tételei">
+                      <Link href={href} className="font-medium text-foreground hover:underline" title="Adatlap megnyitása">
                         {i.counterparty_name}
+                      </Link>
+                      <Link
+                        href={keep({ partner: i.counterparty_name })}
+                        className="ml-1 inline-flex align-middle text-muted-subtle hover:text-accent"
+                        title="Csak ennek a partnernek a tételei"
+                        aria-label={`Szűrés erre a partnerre: ${i.counterparty_name}`}
+                      >
+                        <Filter className="h-3 w-3" />
                       </Link>
                       <div className="text-xs text-muted">
                         <Link href={href} className="hover:underline">
