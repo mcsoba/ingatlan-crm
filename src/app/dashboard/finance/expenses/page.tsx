@@ -148,7 +148,31 @@ export default async function ExpensesPage({
   const rentRows = expenses.filter((e) => e.category === "rent" && !extras.cancelled.has(e.id));
   const rentLodgings = [...new Set(rentRows.map((e) => e.lodging_id).filter((id): id is string => !!id))];
   const tenantSide = new Map<string, TenantSide[]>();
+  // Több szállásra szóló közös bérlői szerződés (pl. Mana Loa 11. sz.): szállás nélküli tétel,
+  // a szállás bérlőjéhez (partner) kötve — azoknál a szállásoknál párosul, ahol nincs saját bérlői tétel
+  const sharedByTenant = new Map<string, TenantSide[]>();
+  const tenantOfLodging = new Map<string, string>();
   if (rentLodgings.length) {
+    const { data: lodTenants } = await supabase.from("finance_lodgings").select("id, tenant_id").in("id", rentLodgings);
+    for (const l of lodTenants ?? []) if (l.tenant_id) tenantOfLodging.set(l.id, l.tenant_id);
+    const tenantIds = [...new Set(tenantOfLodging.values())];
+    if (tenantIds.length) {
+      const { data: shared } = await fetchAll<TenantSide & { partner_id: string | null }>(() =>
+        supabase
+          .from("finance_invoices")
+          .select("id, partner_id, lodging_id, invoice_number, counterparty_name, is_planned, paid_date, period_start, period_end, issue_date, gross_amount, currency")
+          .eq("direction", "out")
+          .eq("category", "rent")
+          .is("lodging_id", null)
+          .in("partner_id", tenantIds)
+          .gte("issue_date", addMonths(rangeStart, -6))
+          .lte("issue_date", rangeEnd),
+      );
+      for (const r of shared ?? []) {
+        if (extras.cancelled.has(r.id) || !r.partner_id) continue;
+        sharedByTenant.set(r.partner_id, [...(sharedByTenant.get(r.partner_id) ?? []), r]);
+      }
+    }
     const { data: outRows } = await fetchAll<TenantSide>(() =>
       supabase
         .from("finance_invoices")
@@ -165,10 +189,13 @@ export default async function ExpensesPage({
       tenantSide.set(r.lodging_id, [...(tenantSide.get(r.lodging_id) ?? []), r]);
     }
   }
-  const tenantOf = (e: InvoiceRow) => {
+  const tenantOf = (e: InvoiceRow): (TenantSide & { shared?: boolean })[] => {
     if (!e.lodging_id) return [];
     const p = rentPeriod(e);
-    return (tenantSide.get(e.lodging_id) ?? []).filter((t) => overlaps(p, rentPeriod(t)));
+    const direct = (tenantSide.get(e.lodging_id) ?? []).filter((t) => overlaps(p, rentPeriod(t)));
+    if (direct.length) return direct;
+    const tenant = tenantOfLodging.get(e.lodging_id);
+    return tenant ? (sharedByTenant.get(tenant) ?? []).filter((t) => overlaps(p, rentPeriod(t))).map((t) => ({ ...t, shared: true })) : [];
   };
   const rentStats = {
     count: rentRows.length,
@@ -501,6 +528,11 @@ export default async function ExpensesPage({
                                 </>
                               )}
                               <span className="text-muted"> · {formatMoney(Number(t.gross_amount), t.currency)}</span>
+                              {t.shared && (
+                                <span className="block text-[11px] text-muted" title="Több szállásra szóló közös bérlői szerződés">
+                                  közös szerződés (több szállásra)
+                                </span>
+                              )}
                             </Link>
                           ))}
                         </div>

@@ -43,6 +43,7 @@ export function ScheduleForm({
   lodgings = [],
   people = [],
   schedulePerson = false,
+  schedulePeriodDay = false,
   defaultCompanyId,
   today,
   generatedCount,
@@ -55,6 +56,8 @@ export function ScheduleForm({
   people?: { id: string; name: string; company_id: string; end_date: string | null }[];
   /** A 0056-os migráció lefutott-e (törzs → személy) */
   schedulePerson?: boolean;
+  /** A 0057-es migráció lefutott-e (kéthavi gyakoriság, időszak-kezdőnap) */
+  schedulePeriodDay?: boolean;
   defaultCompanyId?: string;
   today: string;
   generatedCount?: number;
@@ -70,6 +73,7 @@ export function ScheduleForm({
   const [start, setStart] = useState(schedule?.start_date ?? "");
   const [end, setEnd] = useState(schedule?.end_date ?? "");
   const [issueDay, setIssueDay] = useState(String(schedule?.issue_day ?? 2));
+  const [periodDay, setPeriodDay] = useState(String(schedule?.period_day ?? 1));
   const [paymentDays, setPaymentDays] = useState(String(schedule?.payment_days ?? 8));
   const [prorate, setProrate] = useState(schedule?.prorate ?? true);
   const [szja, setSzja] = useState<SzjaMode>(schedule ? szjaMode(schedule) : "none");
@@ -89,6 +93,7 @@ export function ScheduleForm({
     prorate,
     net_amount: netNum,
     currency,
+    period_day: schedulePeriodDay ? Math.min(28, Math.max(1, Number(periodDay) || 1)) : 1,
   };
   // Régi kezdetű szerződésnél az aktuális hónapot tartalmazó (teljes) időszaktól indulunk
   const currentPeriodStart =
@@ -200,7 +205,7 @@ export function ScheduleForm({
               <option value="EUR">Euró (EUR)</option>
             </select>
           </Field>
-          <Field label={`Nettó / ${frequency === "quarterly" ? "negyedév" : frequency === "yearly" ? "év" : frequency === "once" ? "alkalom" : "hónap"}`}>
+          <Field label={`Nettó / ${frequency === "quarterly" ? "negyedév" : frequency === "bimonthly" ? "2 hónap" : frequency === "yearly" ? "év" : frequency === "once" ? "alkalom" : "hónap"}`}>
             <input name="net_amount" required inputMode="decimal" value={net} onChange={(e) => setNet(e.target.value)} className={inputClass} />
           </Field>
           <Field label="ÁFA-kulcs">
@@ -246,11 +251,13 @@ export function ScheduleForm({
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Gyakoriság">
             <select name="frequency" value={frequency} onChange={(e) => setFrequency(e.target.value as Frequency)} className={inputClass}>
-              {Object.entries(FREQUENCY_LABELS).map(([v, l]) => (
-                <option key={v} value={v}>
-                  {l}
-                </option>
-              ))}
+              {Object.entries(FREQUENCY_LABELS)
+                .filter(([v]) => v !== "bimonthly" || schedulePeriodDay || frequency === "bimonthly")
+                .map(([v, l]) => (
+                  <option key={v} value={v}>
+                    {l}
+                  </option>
+                ))}
             </select>
           </Field>
           <Field label={frequency === "once" ? "Számlázás napja" : "Szerződés / számlázás kezdete"}>
@@ -262,6 +269,11 @@ export function ScheduleForm({
           {frequency !== "once" && (
             <Field label="Kiállítás napja" hint="A hónap hányadik napján kell számlázni">
               <input type="number" name="issue_day" min={1} max={28} value={issueDay} onChange={(e) => setIssueDay(e.target.value)} className={inputClass} />
+            </Field>
+          )}
+          {frequency !== "once" && schedulePeriodDay && (
+            <Field label="Időszak kezdőnapja" hint="1 = naptári hónap; pl. 19 → 19-étől a következő időszak 18-áig">
+              <input type="number" name="period_day" min={1} max={28} value={periodDay} onChange={(e) => setPeriodDay(e.target.value)} className={inputClass} />
             </Field>
           )}
         </div>

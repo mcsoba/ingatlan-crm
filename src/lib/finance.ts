@@ -6,7 +6,7 @@ export type Direction = "out" | "in";
 export type DocType = "invoice" | "proforma" | "none";
 export type PaymentMethod = "transfer" | "card" | "cash";
 export type Currency = "HUF" | "EUR";
-export type Frequency = "monthly" | "quarterly" | "yearly" | "once";
+export type Frequency = "monthly" | "bimonthly" | "quarterly" | "yearly" | "once";
 export type InvoiceStatus = "planned" | "open" | "partial" | "overdue" | "paid" | "done" | "cancelled";
 
 export const DIRECTION_LABELS: Record<Direction, string> = {
@@ -28,6 +28,7 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
 
 export const FREQUENCY_LABELS: Record<Frequency, string> = {
   monthly: "Havonta",
+  bimonthly: "Kéthavonta",
   quarterly: "Negyedévente",
   yearly: "Évente",
   once: "Egyszer (megadott napon)",
@@ -173,6 +174,8 @@ export type ScheduleRow = {
   notes: string | null;
   /** A 0056-os migráció után: a törzsből készülő tételek személye */
   person_id?: string | null;
+  /** A 0057-es migráció után: az időszak kezdőnapja (1–28, alapból 1) */
+  period_day?: number | null;
 };
 
 export const SCHEDULE_SELECT =
@@ -428,11 +431,11 @@ export type Occurrence = {
   ratio: number;
 };
 
-const FREQ_MONTHS: Record<Exclude<Frequency, "once">, number> = { monthly: 1, quarterly: 3, yearly: 12 };
+const FREQ_MONTHS: Record<Exclude<Frequency, "once">, number> = { monthly: 1, bimonthly: 2, quarterly: 3, yearly: 12 };
 
 type ScheduleTiming = Pick<
   ScheduleRow,
-  "frequency" | "start_date" | "end_date" | "issue_day" | "payment_days" | "prorate" | "net_amount" | "currency"
+  "frequency" | "start_date" | "end_date" | "issue_day" | "payment_days" | "prorate" | "net_amount" | "currency" | "period_day"
 >;
 
 /**
@@ -460,13 +463,20 @@ export function occurrenceFrom(s: ScheduleTiming, from: string): Occurrence | nu
   }
 
   const months = FREQ_MONTHS[s.frequency];
+  // Az időszak kezdőnapja (alapból 1-je; pl. 19 → 19-étől a következő időszak 18-áig)
+  const day = Math.min(28, Math.max(1, Number(s.period_day ?? 1) || 1));
   const [sy, sm] = parts(s.start_date);
-  const anchor = iso(sy, sm, 1);
+  const anchor = iso(sy, sm, day);
   // Melyik teljes időszakba esik a `from`?
-  const [fy, fm] = parts(from);
-  const offset = (fy * 12 + fm - (sy * 12 + sm));
-  const fullStart = addMonths(anchor, Math.floor(offset / months) * months);
-  const fullEnd = addDays(addMonths(fullStart, months), -1);
+  const [fy, fm, fd] = parts(from);
+  const offset = fy * 12 + fm - (sy * 12 + sm) - (fd < day ? 1 : 0);
+  const shift = Math.floor(offset / months) * months;
+  const withDay = (base: string, n: number) => {
+    const [by, bm] = parts(addMonths(base, n));
+    return iso(by, bm, day);
+  };
+  const fullStart = withDay(anchor, shift);
+  const fullEnd = addDays(withDay(fullStart, months), -1);
 
   const periodStart = from > fullStart ? from : fullStart;
   const periodEnd = s.end_date && s.end_date < fullEnd ? s.end_date : fullEnd;

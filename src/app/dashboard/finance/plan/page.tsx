@@ -7,7 +7,7 @@ import { loadInvoiceExtras } from "@/lib/finance-extras";
 import { bankMoves, monthlyFlows, type Checkpoint, type FlowInvoice } from "@/lib/finance-flow";
 import { occurrences, type TaxObligation, type TaxTask } from "@/lib/finance-tax";
 import { PLAN_SOURCE_LABELS, buildPlan, type PayrollRef, type PlanInvoice, type PlanLine, type PlanManual } from "@/lib/finance-plan";
-import { SCHEDULE_SELECT, addMonths, formatDate, formatMoney, todayIso, type ScheduleRow } from "@/lib/finance";
+import { addMonths, formatDate, formatMoney, todayIso, type ScheduleRow } from "@/lib/finance";
 import { MigrationNotice, isMissingTable } from "../migration-notice";
 import { PlanItemDelete, PlanItemForm } from "./plan-client";
 import { PageHeader } from "@/components/ui/page-header";
@@ -87,7 +87,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         .eq("company_id", companyId)
         .is("paid_date", null),
     ),
-    supabase.from("finance_schedules").select(SCHEDULE_SELECT).eq("company_id", companyId).eq("active", true),
+    supabase.from("finance_schedules").select("*").eq("company_id", companyId).eq("active", true),
     supabase.from("finance_tax_obligations").select("id, company_id, name, schedule, municipality, amount, notes, active, sort_order, created_at").eq("company_id", companyId),
     supabase.from("finance_invoices").select("period_start, gross_amount, payroll_kind").eq("company_id", companyId).not("payroll_kind", "is", null).gte("period_start", addMonths(monthStart, -6)),
     fetchAll<FlowInvoice>(() =>

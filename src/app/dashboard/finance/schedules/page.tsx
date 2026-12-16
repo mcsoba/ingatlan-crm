@@ -12,7 +12,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { SortableTable } from "@/components/ui/sortable-table";
 import {
   FREQUENCY_LABELS,
-  SCHEDULE_SELECT,
   computeGross,
   formatDate,
   formatMoney,
@@ -28,7 +27,7 @@ export default async function FinanceSchedulesPage({
   const company = (await searchParams).company ?? (await getSelectedCompanyId()) ?? undefined;
   const supabase = await createClient();
   await generateDueInvoices(supabase);
-  let query = supabase.from("finance_schedules").select(SCHEDULE_SELECT);
+  let query = supabase.from("finance_schedules").select("*");
   if (company) query = query.eq("company_id", company);
   const [{ data }, { data: companies }] = await Promise.all([
     query.order("direction", { ascending: false }).order("counterparty_name"),

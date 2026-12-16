@@ -431,7 +431,7 @@ export async function saveSchedule(formData: FormData) {
     szja_withheld: direction === "in" && formData.get("szja_mode") === "withheld",
     szja_on_top: direction === "in" && formData.get("szja_mode") === "on_top",
     payment_method: oneOf(text(formData, "payment_method"), ["transfer", "card", "cash"] as const, "transfer"),
-    frequency: oneOf(text(formData, "frequency"), ["monthly", "quarterly", "yearly", "once"] as const, "monthly"),
+    frequency: oneOf(text(formData, "frequency"), ["monthly", "bimonthly", "quarterly", "yearly", "once"] as const, "monthly"),
     start_date: startDate,
     end_date: endDate,
     issue_day: int("issue_day", 1, 1, 28),
@@ -442,6 +442,8 @@ export async function saveSchedule(formData: FormData) {
     notes: text(formData, "notes"),
     // Személy (0056-os migráció után; az űrlap csak akkor mutatja a mezőt)
     ...(formData.has("person_id") ? { person_id: text(formData, "person_id") } : {}),
+    // Időszak kezdőnapja (0057-es migráció után)
+    ...(formData.has("period_day") ? { period_day: int("period_day", 1, 1, 28) } : {}),
     updated_at: new Date().toISOString(),
   };
 
