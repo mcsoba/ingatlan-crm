@@ -7,6 +7,7 @@ import { VatRateInput } from "./vat-fields";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { HelpTooltip } from "@/components/ui/help-tooltip";
+import { PersonSelect } from "./person-select";
 import { fieldGroupClass, inputClass, labelClass, sectionLabelClass } from "@/components/ui/styles";
 import {
   CATEGORIES,
@@ -187,15 +188,12 @@ export function InvoiceForm({
             label="Személy (opcionális)"
             help="Kategóriától függetlenül egy személyhez köthető (pl. cégtulajdonos, tag, munkatárs) — a Kiadások / Bevételek listája személyre szűrhető"
           >
-            <select name="person_id" key={companyId} defaultValue={invoice?.company_id === companyId ? (invoice?.person_id ?? "") : ""} className={inputClass}>
-              <option value="">—</option>
-              {companyPeople.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                  {p.end_date ? " (kilépett)" : ""}
-                </option>
-              ))}
-            </select>
+            <PersonSelect
+              key={companyId}
+              people={companyPeople.map((p) => ({ id: p.id, name: p.end_date ? `${p.name} (kilépett)` : p.name }))}
+              defaultValue={invoice?.company_id === companyId ? (invoice?.person_id ?? "") : ""}
+              inputClass={inputClass}
+            />
           </Field>
         </div>
       </Card>

@@ -28,14 +28,22 @@ export async function loadInvoiceExtras(supabase: SupabaseClient): Promise<Invoi
     fetchAll<{ invoice_id: string; amount: number }>(() => supabase.from("finance_payments").select("id, invoice_id, amount")),
   ]);
   if (links.error) return NO_EXTRAS;
+  // A sztornózott eredetik fizetési állapota: ha az eredeti nincs kifizetve, a sztornó sem nyitott tétel
+  const originalIds = [...new Set(links.data.filter((l) => Number(l.gross_amount) < 0).map((l) => l.corrects_invoice_id))];
+  const originalPaid = new Map<string, boolean>();
+  for (let i = 0; i < originalIds.length; i += 200) {
+    const { data } = await supabase.from("finance_invoices").select("id, paid_date").in("id", originalIds.slice(i, i + 200));
+    for (const o of (data ?? []) as { id: string; paid_date: string | null }[]) originalPaid.set(o.id, !!o.paid_date);
+  }
   const extras: InvoiceExtras = { cancelled: new Set(), correctedBy: new Map(), corrects: new Map(), paidSoFar: new Map(), available: true };
   for (const l of links.data) {
     extras.corrects.set(l.id, l.corrects_invoice_id);
     extras.correctedBy.set(l.corrects_invoice_id, [...(extras.correctedBy.get(l.corrects_invoice_id) ?? []), l.id]);
-    // Negatív (sztornó) számla: az eredeti érvénytelen. Maga a sztornó csak akkor lezárt, ha rendezett —
-    // ha az eredetit már kifizették, a sztornó nyitott marad (a pénz visszajár). 0 Ft-os helyesbítő: csak önmaga.
+    // Negatív (sztornó) számla: az eredeti érvénytelen. Maga a sztornó lezárt, ha rendezett, vagy ha az
+    // eredetit sem fizették ki (nincs mit visszaadni) — ha az eredeti ki van fizetve, a sztornó nyitott
+    // marad (a pénz visszajár). 0 Ft-os helyesbítő: csak önmaga.
     if (Number(l.gross_amount) < 0) extras.cancelled.add(l.corrects_invoice_id);
-    if (Number(l.gross_amount) === 0 || (Number(l.gross_amount) < 0 && l.paid_date)) extras.cancelled.add(l.id);
+    if (Number(l.gross_amount) === 0 || (Number(l.gross_amount) < 0 && (l.paid_date || originalPaid.get(l.corrects_invoice_id) === false))) extras.cancelled.add(l.id);
   }
   if (!payments.error) for (const p of payments.data) extras.paidSoFar.set(p.invoice_id, (extras.paidSoFar.get(p.invoice_id) ?? 0) + Number(p.amount));
   return extras;

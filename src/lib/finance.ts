@@ -649,3 +649,6 @@ export type PayrollRow = {
 };
 
 export const PAYROLL_SELECT = "id, company_id, payroll_kind, person_id, counterparty_name, period_start, due_date, paid_date, gross_amount, notes";
+
+/** Személyválasztó „+ Új tag” értéke — mentéskor a cégnél létrejön a személy (finance_company_people). */
+export const NEW_PERSON = "__new__";

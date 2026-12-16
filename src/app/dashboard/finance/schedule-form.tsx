@@ -4,6 +4,7 @@ import { useState } from "react";
 import { saveSchedule } from "./actions";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { PersonSelect } from "./person-select";
 import { fieldGroupClass, inputClass, labelClass, sectionLabelClass } from "@/components/ui/styles";
 import {
   CATEGORIES,
@@ -172,15 +173,12 @@ export function ScheduleForm({
           </Field>
           {schedulePerson && (
             <Field label="Személy (opcionális)">
-              <select name="person_id" key={companyId} defaultValue={schedule?.company_id === companyId ? (schedule?.person_id ?? "") : ""} className={inputClass}>
-                <option value="">—</option>
-                {companyPeople.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                    {p.end_date ? " (kilépett)" : ""}
-                  </option>
-                ))}
-              </select>
+              <PersonSelect
+                key={companyId}
+                people={companyPeople.map((p) => ({ id: p.id, name: p.end_date ? `${p.name} (kilépett)` : p.name }))}
+                defaultValue={schedule?.company_id === companyId ? (schedule?.person_id ?? "") : ""}
+                inputClass={inputClass}
+              />
               <span className="text-[11px] text-muted-subtle">pl. tulajdonos — minden havi tétele hozzá kerül, szűrhető rá</span>
             </Field>
           )}

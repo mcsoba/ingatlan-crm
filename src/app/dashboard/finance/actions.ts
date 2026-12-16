@@ -15,8 +15,10 @@ import {
   payableAmount,
   roundMoney,
   todayIso,
+  NEW_PERSON,
   type Currency,
 } from "@/lib/finance";
+
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -28,6 +30,29 @@ function text(fd: FormData, key: string): string | null {
 function date(fd: FormData, key: string): string | null {
   const v = text(fd, key);
   return v && DATE_RE.test(v) ? v : null;
+}
+
+/** Az űrlap „+ Új tag” választása: a cégnél létrehozza (vagy azonos néven megtalálja) a személyt, és a
+ * person_id mezőbe az ő azonosítóját írja — így a mentés többi része változatlan. */
+async function resolveNewPerson(fd: FormData, companyId: string, agencyId: string) {
+  if (text(fd, "person_id") !== NEW_PERSON) return;
+  const name = text(fd, "new_person_name");
+  if (!name) throw new Error("Add meg az új tag nevét");
+  const role = oneOf(text(fd, "new_person_role"), ["owner", "director", "employee", "accountant", "other"] as const, "owner");
+  const supabase = await createClient();
+  const { data: same } = await supabase.from("finance_company_people").select("id, name").eq("company_id", companyId).ilike("name", name);
+  let personId = same?.[0]?.id as string | undefined;
+  if (!personId) {
+    const { data, error } = await supabase
+      .from("finance_company_people")
+      .insert({ agency_id: agencyId, company_id: companyId, name, role })
+      .select("id")
+      .single();
+    if (error) throw error;
+    personId = data.id as string;
+  }
+  fd.set("person_id", personId);
+  revalidatePath("/dashboard/finance/companies", "layout");
 }
 
 function oneOf<T extends string>(value: string | null, allowed: readonly T[], fallback: T): T {
@@ -137,6 +162,7 @@ export async function saveInvoice(formData: FormData) {
   if (!counterparty) throw new Error(direction === "out" ? "Add meg a vevőt" : "Add meg a kiállítót / partnert");
   if (!description) throw new Error("Add meg a tételt (számla tartalma)");
   if (!issueDate) throw new Error("Add meg a kelte / dátum mezőt");
+  await resolveNewPerson(formData, companyId, profile.agency_id);
 
   const net = roundMoney(parseAmount(formData.get("net_amount")) ?? 0, currency);
   const rate = vatRate(formData);
@@ -285,6 +311,7 @@ export async function createQuickExpense(formData: FormData): Promise<string> {
   const issueDate = date(formData, "issue_date") ?? todayIso();
   if (!companyId) throw new Error("Válaszd ki a céget");
   if (!description) throw new Error("Írd be, mire ment a pénz");
+  await resolveNewPerson(formData, companyId, profile.agency_id);
   const { net, rate, vat, gross: amount } = quickAmounts(formData, currency);
   const paidValue = text(formData, "paid");
   const paid = paidValue === "yes" || paidValue === "on";
@@ -345,6 +372,7 @@ export async function createQuickIncome(formData: FormData): Promise<string> {
   if (!companyId) throw new Error("Válaszd ki a céget");
   if (!description) throw new Error("Írd be, mi után jött a pénz");
   if (!counterparty) throw new Error("Írd be, kinek szól (ki fizet)");
+  await resolveNewPerson(formData, companyId, profile.agency_id);
   const { net, rate, vat, gross: amount } = quickAmounts(formData, currency);
   const received = text(formData, "received") !== "no";
   const invoiceNumber = text(formData, "invoice_number");
@@ -405,6 +433,7 @@ export async function saveSchedule(formData: FormData) {
   if (!startDate) throw new Error("Add meg a szerződés / számlázás kezdetét");
   if (endDate && endDate < startDate) throw new Error("A vége nem lehet a kezdet előtt");
   if (net === null || net < 0) throw new Error("Add meg az összeget (nettó / időszak)");
+  await resolveNewPerson(formData, companyId, profile.agency_id);
 
   const int = (key: string, fallback: number, min: number, max: number) => {
     const n = Math.round(Number(text(formData, key) ?? fallback));

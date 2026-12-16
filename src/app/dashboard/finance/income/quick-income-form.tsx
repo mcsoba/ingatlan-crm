@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { inputClass } from "@/components/ui/styles";
 import { NetVatGrossFields } from "../vat-fields";
 import { INCOME_ENTRY_CATEGORY_VALUES, LODGING_CATEGORY_VALUES, PAYMENT_METHOD_LABELS, categoryLabel } from "@/lib/finance";
+import { PersonSelect } from "../person-select";
 
 function Field({ label, children, className = "" }: { label: string; children: React.ReactNode; className?: string }) {
   return (
@@ -145,14 +146,7 @@ export function QuickIncomeForm({
             <input name="invoice_number" placeholder="pl. WRKR-2026-227" className={inputClass} />
           </Field>
           <Field label="Személy (opcionális)">
-            <select name="person_id" key={companyId} defaultValue="" className={inputClass}>
-              <option value="">—</option>
-              {companyPeople.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+            <PersonSelect key={companyId} people={companyPeople} inputClass={inputClass} />
             <span className="text-[11px] text-muted-subtle">pl. tulajdonos, tag — a lista szűrhető rá</span>
           </Field>
         </div>
