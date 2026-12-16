@@ -29,6 +29,13 @@ type LoanRow = {
   notes: string | null;
 };
 
+/** A tagi kölcsön-mozgás felirata (a cég ad / a tag visszafizeti / a tag ad / a cég visszafizeti). */
+function moveLabel(r: Pick<LoanRow, "direction" | "description">): string {
+  if (r.description === "tagi kölcsön a cégnek") return "Kölcsön a tagtól";
+  if (r.description === "tagi kölcsön visszafizetése a tagnak") return "Visszafizettük a tagnak";
+  return r.direction === "in" ? "Kölcsön a tagnak" : "Visszafizetés";
+}
+
 /**
  * Kölcsönök: tagi kölcsön (a cég kölcsönt ad a tagnak (kifizetés → a tag tartozik a cégnek), a tag
  * visszafizeti (befizetés → csökken a tartozás). Tagonként a fennálló tartozás.
@@ -82,7 +89,7 @@ export default async function LoansPage({ searchParams }: { searchParams: Promis
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Kölcsönök"
-        description="Tagi kölcsönök (a cég ad kölcsönt a tagnak) és a saját cégek közötti kölcsönök egy helyen. Minden cégnél ugyanígy rögzíthető: válaszd ki, kivel történt a mozgás."
+        description="Tagi kölcsönök (a cég ad kölcsönt a tagnak, vagy a tag a cégnek) és a saját cégek közötti kölcsönök egy helyen. Cégek közötti kölcsönnél válaszd a másik saját céget: a mozgás egyszerre mindkét cégnél rögzül."
       />
 
       {companies.length > 1 && (
@@ -126,9 +133,9 @@ export default async function LoansPage({ searchParams }: { searchParams: Promis
                   <span className="text-xs text-muted">{c.label}</span>
                   <span className={`text-xl font-semibold tabular-nums ${owed < 0 ? "text-success" : ""}`}>{formatMoney(owed)}</span>
                   <span className="text-[11px] text-muted">
-                    kapott {formatMoney(c.lent)} · visszafizetett {formatMoney(c.repaid)} · utolsó: {formatDate(c.last)}
+                    a cégtől kapott {formatMoney(c.lent)} · a cégnek adott {formatMoney(c.repaid)} · utolsó: {formatDate(c.last)}
                   </span>
-                  {owed < 0 && <span className="text-[11px] text-success">Többet fizetett vissza, mint amennyit kapott — a cég tartozik neki.</span>}
+                  {owed < 0 && <span className="text-[11px] text-success">A cég tartozik neki ennyivel.</span>}
                 </Card>
               </Link>
             );
@@ -155,7 +162,7 @@ export default async function LoansPage({ searchParams }: { searchParams: Promis
               values: [
                 r.paid_date ?? r.issue_date,
                 labelOf(keyOf(r), r),
-                r.direction === "in" ? "Kölcsön a tagnak" : "Visszafizetés",
+                moveLabel(r),
                 PAYMENT_METHOD_LABELS[r.payment_method],
                 r.direction === "in" ? Number(r.gross_amount) : -Number(r.gross_amount),
                 null,
@@ -166,7 +173,7 @@ export default async function LoansPage({ searchParams }: { searchParams: Promis
                   <td className="px-2 py-2">{labelOf(keyOf(r), r)}</td>
                   <td className="px-2 py-2">
                     <Link href={`/dashboard/finance/invoices/${r.id}?back=${encodeURIComponent(link({}))}`} className="hover:underline">
-                      {r.direction === "in" ? "Kölcsön a tagnak" : "Visszafizetés"}
+                      {moveLabel(r)}
                     </Link>
                     {r.notes && <div className="max-w-[360px] truncate text-xs text-muted">{r.notes.replace(/;?\s*Excel-import \([^)]*\)/, "")}</div>}
                     {!r.paid_date && <div className="text-xs text-warning">még nincs kifizetve — nem számít bele</div>}

@@ -9,6 +9,7 @@ import {
   CATEGORIES,
   EXPENSE_ENTRY_CATEGORY_VALUES,
   INCOME_ENTRY_CATEGORY_VALUES,
+  LODGING_CATEGORY_VALUES,
   computeGross,
   parseAmount,
   payableAmount,
@@ -45,6 +46,25 @@ async function removeReceiptFiles(supabase: Awaited<ReturnType<typeof createClie
   const { data } = await supabase.from("finance_receipts").select("path").in("invoice_id", invoiceIds);
   const paths = (data ?? []).map((r) => r.path as string);
   if (paths.length) await supabase.storage.from("finance-receipts").remove(paths);
+}
+
+/**
+ * Szálláshoz köthető tétel (bérleti díj, rezsi, kaució): a választott szállás, a címe és az időszak.
+ * A szállás-cím a lista „Helyszín” mezőjébe is bekerül, így a keresés is megtalálja.
+ */
+async function lodgingFields(supabase: Awaited<ReturnType<typeof createClient>>, fd: FormData, category: string) {
+  if (!(LODGING_CATEGORY_VALUES as readonly string[]).includes(category)) return {};
+  const lodgingId = text(fd, "lodging_id");
+  const periodStart = date(fd, "period_start");
+  const periodEnd = date(fd, "period_end");
+  if (periodStart && periodEnd && periodEnd < periodStart) throw new Error("Az időszak vége nem lehet a kezdete előtt");
+  let location: string | null = null;
+  if (lodgingId) {
+    const { data, error } = await supabase.from("finance_lodgings").select("address").eq("id", lodgingId).single();
+    if (error) throw new Error("Érvénytelen szállás");
+    location = data.address as string;
+  }
+  return { lodging_id: lodgingId, location, period_start: periodStart, period_end: periodEnd };
 }
 
 /**
@@ -268,8 +288,10 @@ export async function createQuickExpense(formData: FormData): Promise<string> {
   const paid = paidValue === "yes" || paidValue === "on";
   const paidDate = date(formData, "paid_date") ?? issueDate;
   const method = oneOf(text(formData, "payment_method"), ["transfer", "card", "cash"] as const, "card");
+  const category = oneOf(text(formData, "category"), EXPENSE_ENTRY_CATEGORY_VALUES, "supplies");
 
   const supabase = await createClient();
+  const lodging = await lodgingFields(supabase, formData, category);
   const { data, error } = await supabase
     .from("finance_invoices")
     .insert({
@@ -277,8 +299,9 @@ export async function createQuickExpense(formData: FormData): Promise<string> {
       company_id: companyId,
       direction: "in",
       doc_type: text(formData, "invoice_number") ? "invoice" : "none",
-      category: oneOf(text(formData, "category"), EXPENSE_ENTRY_CATEGORY_VALUES, "supplies"),
+      category,
       invoice_number: text(formData, "invoice_number"),
+      ...lodging,
       counterparty_name: text(formData, "counterparty_name") ?? description,
       description,
       issue_date: issueDate,

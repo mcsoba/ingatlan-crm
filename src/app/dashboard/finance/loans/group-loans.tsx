@@ -2,7 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAll } from "@/lib/supabase/fetch-all";
 import { formatDate, formatMoney, formatSignedMoney } from "@/lib/finance";
-import { deleteInvoiceRow } from "../actions";
+import { deleteGroupLoanMove } from "../loan-actions";
 import { RowDelete } from "../row-delete";
 import { SortableTable } from "@/components/ui/sortable-table";
 import { Card } from "@/components/ui/card";
@@ -59,7 +59,7 @@ export async function GroupLoans({ companyId, companies }: { companyId: string; 
       <div>
         <h2 className="text-sm font-semibold">Cégek közötti kölcsön</h2>
         <p className="text-xs text-muted">
-          A {me.name} és a többi saját cég közötti kölcsönök. Nem bevétel / költség, csak pénzmozgás — a Havi pénzmozgásban külön sorban látszik.
+          A {me.name} és a többi saját cég közötti kölcsönök. Az új mozgások mindkét cégnél rögzülnek (törléskor mindkét helyről törlődnek). Nem bevétel / költség, csak pénzmozgás — a Havi pénzmozgásban külön sorban látszik.
         </p>
       </div>
       {balance.size > 0 && (
@@ -103,7 +103,7 @@ export async function GroupLoans({ companyId, companies }: { companyId: string; 
                   {r.notes && own && <div className="max-w-[360px] truncate text-xs text-muted">{r.notes.replace(/;?\s*Excel-import \([^)]*\)/, "")}</div>}
                 </td>
                 <td className={`whitespace-nowrap px-2 py-1.5 text-right font-medium tabular-nums ${effect < 0 ? "text-danger" : ""}`}>{formatSignedMoney(effect)}</td>
-                <td className="px-2 py-1.5 text-right">{own && <RowDelete id={r.id} action={deleteInvoiceRow} />}</td>
+                <td className="px-2 py-1.5 text-right">{own && <RowDelete id={r.id} action={deleteGroupLoanMove} title="Törlés mindkét cégnél" />}</td>
               </tr>
             ),
           }))}

@@ -10,6 +10,8 @@ type Kind = "lend" | "repay" | "borrow" | "payback";
 const PERSON_KINDS: [Kind, string][] = [
   ["lend", "Kölcsönt adunk neki"],
   ["repay", "Visszafizeti nekünk"],
+  ["borrow", "Kölcsönt kapunk tőle"],
+  ["payback", "Visszafizetjük neki"],
 ];
 const COMPANY_KINDS: [Kind, string][] = [
   ["lend", "Kölcsönt adunk neki"],
@@ -20,7 +22,8 @@ const COMPANY_KINDS: [Kind, string][] = [
 
 /**
  * Egységes kölcsönrögzítő minden cégnél: a „Kivel?” választóban a cég tagjai és a többi saját cég.
- * Tag → tagi kölcsön (Tagi kölcsön kategória); cég → cégek közötti kölcsön (mindig a kölcsönadónál rögzítve).
+ * Tag → tagi kölcsön (Tagi kölcsön kategória, adhatunk és kaphatunk is); cég → cégek közötti kölcsön,
+ * ami egyszerre MINDKÉT cégnél rögzül (a kölcsönadónál kifizetés, a kölcsönvevőnél befizetés).
  */
 export function LoanMoveForm({
   companyId,
@@ -47,15 +50,16 @@ export function LoanMoveForm({
 
   const summary = (() => {
     const o = otherName ?? "az új tag";
+    const both = isCompany ? ` — mindkét cégnél rögzül (${companyName} és ${o})` : "";
     switch (effectiveKind) {
       case "lend":
-        return `${companyName} → ${o}: ${o} tartozása nő`;
+        return `${companyName} → ${o}: ${o} tartozása nő${both}`;
       case "repay":
-        return `${o} → ${companyName}: ${o} tartozása csökken`;
+        return `${o} → ${companyName}: ${o} tartozása csökken${both}`;
       case "borrow":
-        return `${o} → ${companyName}: a ${companyName} tartozik neki (a ${o} nyilvántartásába kerül)`;
+        return `${o} → ${companyName}: a ${companyName} tartozik neki${both}`;
       case "payback":
-        return `${companyName} → ${o}: a ${companyName} tartozása csökken (a ${o} nyilvántartásába kerül)`;
+        return `${companyName} → ${o}: a ${companyName} tartozása csökken${both}`;
     }
   })();
 

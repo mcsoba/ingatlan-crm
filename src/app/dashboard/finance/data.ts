@@ -72,7 +72,7 @@ export async function loadFormOptions(supabase: SupabaseClient) {
     supabase.from("finance_invoices").select("counterparty_name").order("created_at", { ascending: false }).limit(1000),
     // A 0045-ös migráció előtt ezek a táblák nem léteznek — ilyenkor üres lista
     supabase.from("finance_partners").select("name"),
-    supabase.from("finance_lodgings").select("id, address").order("address"),
+    supabase.from("finance_lodgings").select("id, address, company_id").order("address"),
   ]);
   const names = [
     ...(registered.data ?? []).map((p) => p.name as string),
@@ -82,7 +82,7 @@ export async function loadFormOptions(supabase: SupabaseClient) {
     companies: (companies.data ?? []) as { id: string; name: string }[],
     properties: (properties.data ?? []) as { id: string; address: string }[],
     partners: [...new Set(names)].sort((a, b) => a.localeCompare(b, "hu")),
-    lodgings: (lodgings.data ?? []) as { id: string; address: string }[],
+    lodgings: (lodgings.data ?? []) as { id: string; address: string; company_id: string }[],
   };
 }
 

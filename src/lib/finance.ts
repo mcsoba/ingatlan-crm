@@ -51,9 +51,9 @@ export const CATEGORIES: { value: string; label: string }[] = [
   { value: "other", label: "Egyéb" },
 ];
 
-// Egyéb céges kiadások (a Kiadások fül és a gyors rögzítés ezeket mutatja) — a
-// bérleti díj, rezsi, kaució, bér és adó saját folyamatban fut.
-export const EXPENSE_CATEGORY_VALUES = ["supplies", "service", "machine", "bank", "cash", "loan", "group_loan", "dividend", "commission", "other"] as const;
+// A Kiadások fül minden kiadást mutat (bérleti díjat, rezsit, kauciót, bért és adót is) —
+// egy helyen, partnerre / szállásra szűrhetően.
+export const EXPENSE_CATEGORY_VALUES = ["rent", "utility", "deposit", "salary", "tax", "supplies", "service", "machine", "bank", "cash", "loan", "group_loan", "dividend", "commission", "other"] as const;
 
 // Bevételek (a Bevételek fül gyors rögzítése) — számlával vagy anélkül befolyó pénz
 export const INCOME_CATEGORY_VALUES = ["rent", "utility", "deposit", "commission", "service", "machine", "loan", "group_loan", "other"] as const;
@@ -63,7 +63,9 @@ export const INCOME_CATEGORY_VALUES = ["rent", "utility", "deposit", "commission
  * itt nem szerepel (Gépbérlés → Gépbérlés fül, kp felvétel / befizetés → Pénztár, tagi kölcsön →
  * Tagi kölcsön, bér és adó → Bér és adók). A listák és összesítők továbbra is mindet mutatják.
  */
-export const EXPENSE_ENTRY_CATEGORY_VALUES = ["supplies", "service", "bank", "commission", "other"] as const;
+export const EXPENSE_ENTRY_CATEGORY_VALUES = ["supplies", "service", "rent", "utility", "deposit", "bank", "commission", "other"] as const;
+/** Szálláshoz köthető kategóriák: a gyorsrögzítőben ilyenkor a szállás és az időszak is megadható. */
+export const LODGING_CATEGORY_VALUES = ["rent", "utility", "deposit"] as const;
 export const INCOME_ENTRY_CATEGORY_VALUES = ["rent", "utility", "deposit", "commission", "service", "other"] as const;
 
 /**

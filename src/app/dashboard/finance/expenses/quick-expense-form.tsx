@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { inputClass } from "@/components/ui/styles";
 import { NetVatGrossFields } from "../vat-fields";
-import { EXPENSE_ENTRY_CATEGORY_VALUES, PAYMENT_METHOD_LABELS, categoryLabel } from "@/lib/finance";
+import { EXPENSE_ENTRY_CATEGORY_VALUES, LODGING_CATEGORY_VALUES, PAYMENT_METHOD_LABELS, categoryLabel } from "@/lib/finance";
 
 function Field({ label, children, className = "" }: { label: string; children: React.ReactNode; className?: string }) {
   return (
@@ -28,6 +28,7 @@ export function QuickExpenseForm({
   partners,
   today,
   people = [],
+  lodgings = [],
 }: {
   agencyId: string;
   companies: { id: string; name: string }[];
@@ -36,6 +37,8 @@ export function QuickExpenseForm({
   today: string;
   /** A cégek személyei — készpénzes fizetésnél: ki fizette (Pénztár) */
   people?: { id: string; name: string; company_id: string }[];
+  /** Szállások (bérleti díj / rezsi / kaució esetén választható) */
+  lodgings?: { id: string; address: string; company_id: string }[];
 }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
@@ -48,6 +51,9 @@ export function QuickExpenseForm({
   const [method, setMethod] = useState("card");
   const [companyId, setCompanyId] = useState(defaultCompanyId ?? companies[0]?.id ?? "");
   const companyPeople = people.filter((p) => p.company_id === companyId);
+  const [category, setCategory] = useState<string>("supplies");
+  const companyLodgings = lodgings.filter((l) => l.company_id === companyId);
+  const withLodging = (LODGING_CATEGORY_VALUES as readonly string[]).includes(category);
   // Az összeg-blokk újraindítása mentés után (nettó, ÁFA, pénznem alaphelyzetbe)
   const [amountKey, setAmountKey] = useState(0);
 
@@ -112,7 +118,7 @@ export function QuickExpenseForm({
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <NetVatGrossFields key={amountKey} defaultRate="27" />
           <Field label="Kategória">
-            <select name="category" defaultValue="supplies" className={inputClass}>
+            <select name="category" value={category} onChange={(e) => setCategory(e.target.value)} className={inputClass}>
               {EXPENSE_ENTRY_CATEGORY_VALUES.map((v) => (
                 <option key={v} value={v}>
                   {categoryLabel(v)}
@@ -121,6 +127,29 @@ export function QuickExpenseForm({
             </select>
           </Field>
         </div>
+        {withLodging && (
+          <div className="grid gap-3 rounded-lg border border-border-subtle bg-background/40 p-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Field label="Szállás" className="sm:col-span-2">
+              <select name="lodging_id" defaultValue="" className={inputClass}>
+                <option value="">— nincs szálláshoz kötve —</option>
+                {companyLodgings.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.address}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Időszak kezdete">
+              <input type="date" name="period_start" className={inputClass} />
+            </Field>
+            <Field label="Időszak vége">
+              <input type="date" name="period_end" className={inputClass} />
+            </Field>
+            <p className="text-[11px] text-muted sm:col-span-2 lg:col-span-4">
+              A szállás és az időszak alapján a lista megmutatja, ki van-e már számlázva a bérlőnek ugyanarra a hónapra.
+            </p>
+          </div>
+        )}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Fizetés módja">
             <select name="payment_method" value={method} onChange={(e) => setMethod(e.target.value)} className={inputClass}>
