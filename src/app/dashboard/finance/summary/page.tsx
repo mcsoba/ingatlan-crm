@@ -203,7 +203,8 @@ export default async function SummaryPage({
   };
   const dupGroups = new Map<string, InvoiceRow[]>();
   for (const i of periodItems) {
-    if (i.is_planned || ["bank", "cash", "loan"].includes(i.category) || Number(i.gross_amount) === 0) continue;
+    // „nem duplikátum” a megjegyzésben: ellenőrizve, két külön tétel (pl. két tulajdonosnak / két részletben)
+    if (i.is_planned || ["bank", "cash", "loan"].includes(i.category) || Number(i.gross_amount) === 0 || /nem duplik/i.test(i.notes ?? "")) continue;
     const k = [i.company_id, i.direction, i.partner_id ?? i.counterparty_name, i.currency, Number(i.gross_amount), i.issue_date, i.payroll_kind ?? "", i.lodging_id ?? "", i.period_start ?? ""].join("|");
     dupGroups.set(k, [...(dupGroups.get(k) ?? []), i]);
   }
@@ -259,7 +260,7 @@ export default async function SummaryPage({
     {
       key: "duplicates",
       title: "Lehetséges duplikáció",
-      hint: "Ugyanaz a cég, partner, összeg, dátum, számlaszám és tartalom kétszer szerepel — ha nem két külön tétel, az egyiket töröld (vagy sztornózd).",
+      hint: "Ugyanaz a cég, partner, összeg, dátum, számlaszám és tartalom kétszer szerepel — ha nem két külön tétel, az egyiket töröld (vagy sztornózd). Ha mégis két külön tétel, írd a megjegyzésükbe: „nem duplikátum”, és többé nem jelzi.",
       items: duplicates,
       amount: (i) => Number(i.gross_amount),
       tone: "warning",
