@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { ChevronDown, X } from "lucide-react";
 
 /** Kis- és nagybetű, valamint ékezet nélküli összevetéshez (pl. „komlossy” → „Komlóssy”). */
@@ -35,7 +36,14 @@ export function SearchSelectFilter({
   const wrapRef = useRef<HTMLDivElement>(null);
   const hiddenRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const selectedLabel = options.find((o) => o.value === value)?.label ?? "";
+  // A választott érték állapotban él (a rejtett mező vezérelt), és követi az URL-ből jövő értéket
+  const [current, setCurrent] = useState(value);
+  const [prevValue, setPrevValue] = useState(value);
+  if (value !== prevValue) {
+    setPrevValue(value);
+    setCurrent(value);
+  }
+  const selectedLabel = options.find((o) => o.value === current)?.label ?? "";
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -65,16 +73,19 @@ export function SearchSelectFilter({
   }, [active, open]);
 
   function choose(v: string) {
-    setOpen(false);
-    setQuery("");
-    if (!hiddenRef.current || hiddenRef.current.value === v) return;
-    hiddenRef.current.value = v;
-    hiddenRef.current.form?.requestSubmit();
+    const changed = v !== current;
+    // Előbb a DOM-ba kerüljön az új érték, csak utána küldjük el az űrlapot
+    flushSync(() => {
+      setOpen(false);
+      setQuery("");
+      setCurrent(v);
+    });
+    if (changed) hiddenRef.current?.form?.requestSubmit();
   }
 
   return (
     <div ref={wrapRef} className={`relative ${className}`}>
-      <input ref={hiddenRef} key={value} type="hidden" name={name} defaultValue={value} />
+      <input ref={hiddenRef} type="hidden" name={name} value={current} readOnly />
       <div className="flex items-center rounded-lg border border-border bg-surface pr-1 focus-within:border-accent">
         <input
           type="text"
@@ -83,7 +94,7 @@ export function SearchSelectFilter({
           onFocus={() => {
             setOpen(true);
             setQuery("");
-            setActive(Math.max(0, rows.findIndex((r) => r.value === value)));
+            setActive(Math.max(0, rows.findIndex((r) => r.value === current)));
           }}
           // A gépelés ne indítsa el az AutoFilterForm késleltetett frissítését — csak a választás
           onInput={(e) => e.stopPropagation()}
@@ -112,13 +123,13 @@ export function SearchSelectFilter({
               (e.target as HTMLInputElement).blur();
             }
           }}
-          className={`w-full min-w-0 bg-transparent px-3 py-1.5 text-sm outline-none ${value ? "text-foreground" : "placeholder:text-muted"}`}
+          className={`w-full min-w-0 bg-transparent px-3 py-1.5 text-sm outline-none ${current ? "text-foreground" : "placeholder:text-muted"}`}
           aria-label={allLabel}
           role="combobox"
           aria-expanded={open}
           aria-controls={listId}
         />
-        {value ? (
+        {current ? (
           <button type="button" title="Szűrés törlése" onClick={() => choose("")} className="rounded p-0.5 text-muted hover:text-foreground">
             <X className="h-3.5 w-3.5" />
           </button>
@@ -127,19 +138,19 @@ export function SearchSelectFilter({
         )}
       </div>
       {open && (
-        <div ref={listRef} id={listId} role="listbox" className="absolute z-30 mt-1 max-h-72 w-full min-w-[260px] overflow-y-auto rounded-lg border border-border bg-surface p-1 shadow-lg">
+        <div ref={listRef} id={listId} role="listbox" className="absolute z-30 mt-1 max-h-72 w-max min-w-full max-w-[420px] overflow-y-auto rounded-lg border border-border bg-surface p-1 shadow-lg">
           {rows.map((r, i) => (
             <button
               key={r.value || "__all"}
               type="button"
               data-row={i}
               role="option"
-              aria-selected={r.value === value}
+              aria-selected={r.value === current}
               onMouseDown={(e) => e.preventDefault()}
               onMouseEnter={() => setActive(i)}
               onClick={() => choose(r.value)}
-              className={`block w-full truncate rounded px-2 py-1.5 text-left text-sm ${i === active ? "bg-background" : ""} ${
-                r.value === value ? "font-medium text-accent-hover" : i === 0 ? "text-muted" : ""
+              className={`block w-full rounded px-2 py-1.5 text-left text-sm leading-snug ${i === active ? "bg-background" : ""} ${
+                r.value === current ? "font-medium text-accent-hover" : i === 0 ? "text-muted" : ""
               }`}
               title={r.label}
             >
