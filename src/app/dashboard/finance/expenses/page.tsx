@@ -22,6 +22,7 @@ import {
   EXPENSE_CATEGORY_VALUES,
   INVOICE_SELECT,
   PAYMENT_METHOD_LABELS,
+  addDays,
   addMonths,
   categoryLabel,
   daysInMonth,
@@ -38,10 +39,24 @@ import {
 
 const MONTH_NAMES = ["január", "február", "március", "április", "május", "június", "július", "augusztus", "szeptember", "október", "november", "december"];
 
-/** Melyik hónapra szól a bérleti díj: az időszak kezdete, ha nincs, a kiállítás napja. */
-const rentMonth = (r: Pick<InvoiceRow, "period_start" | "issue_date">) => (r.period_start ?? r.issue_date).slice(0, 7);
+type TenantSide = Pick<InvoiceRow, "id" | "lodging_id" | "invoice_number" | "counterparty_name" | "is_planned" | "paid_date" | "period_start" | "period_end" | "issue_date" | "gross_amount" | "currency">;
 
-type TenantSide = Pick<InvoiceRow, "id" | "lodging_id" | "invoice_number" | "counterparty_name" | "is_planned" | "paid_date" | "period_start" | "issue_date" | "gross_amount" | "currency">;
+/**
+ * Melyik időszakra szól a bérleti díj: a megadott időszak; ha nincs, a kezdő (vagy kiállítási)
+ * nap hónapja. A bérbeadói és a bérlői oldal időszaka eltolódhat (pl. 1-jétől vs. 19-étől),
+ * ezért átfedés alapján párosítunk.
+ */
+function rentPeriod(r: Pick<InvoiceRow, "period_start" | "period_end" | "issue_date">): [string, string] {
+  const start = r.period_start ?? `${r.issue_date.slice(0, 7)}-01`;
+  const end = r.period_end ?? addDays(addMonths(`${start.slice(0, 7)}-01`, 1), -1);
+  return [start, end];
+}
+/** Legalább 7 nap közös (a határnapos érintkezés nem számít párnak). */
+function overlaps(a: [string, string], b: [string, string]): boolean {
+  const s = a[0] > b[0] ? a[0] : b[0];
+  const e = a[1] < b[1] ? a[1] : b[1];
+  return s <= e && (Date.parse(e) - Date.parse(s)) / 86_400_000 >= 6;
+}
 
 /**
  * Kiadások: minden kifizetés egy helyen — bérleti díj, rezsi, kaució, bér, adó és az egyéb
@@ -130,20 +145,24 @@ export default async function ExpensesPage({
     const { data: outRows } = await fetchAll<TenantSide>(() =>
       supabase
         .from("finance_invoices")
-        .select("id, lodging_id, invoice_number, counterparty_name, is_planned, paid_date, period_start, issue_date, gross_amount, currency")
+        .select("id, lodging_id, invoice_number, counterparty_name, is_planned, paid_date, period_start, period_end, issue_date, gross_amount, currency")
         .eq("direction", "out")
         .eq("category", "rent")
         .in("lodging_id", rentLodgings)
-        .gte("issue_date", addMonths(rangeStart, -3))
+        // Több hónapra előre kiállított bérlői számla (pl. 3 havi) is párosuljon
+        .gte("issue_date", addMonths(rangeStart, -6))
         .lte("issue_date", rangeEnd),
     );
     for (const r of outRows ?? []) {
-      if (extras.cancelled.has(r.id)) continue;
-      const k = `${r.lodging_id}|${rentMonth(r)}`;
-      tenantSide.set(k, [...(tenantSide.get(k) ?? []), r]);
+      if (extras.cancelled.has(r.id) || !r.lodging_id) continue;
+      tenantSide.set(r.lodging_id, [...(tenantSide.get(r.lodging_id) ?? []), r]);
     }
   }
-  const tenantOf = (e: InvoiceRow) => (e.lodging_id ? (tenantSide.get(`${e.lodging_id}|${rentMonth(e)}`) ?? []) : []);
+  const tenantOf = (e: InvoiceRow) => {
+    if (!e.lodging_id) return [];
+    const p = rentPeriod(e);
+    return (tenantSide.get(e.lodging_id) ?? []).filter((t) => overlaps(p, rentPeriod(t)));
+  };
   const rentStats = {
     count: rentRows.length,
     sum: rentRows.filter((e) => e.currency === "HUF").reduce((s, e) => s + settledAmount(e), 0),
