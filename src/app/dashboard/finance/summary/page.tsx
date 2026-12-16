@@ -192,12 +192,22 @@ export default async function SummaryPage({
   const periodItems = live.filter((i) => inRange(listDate(i)) || inRange(i.paid_date));
   type Check = { key: string; title: string; hint: string; items: InvoiceRow[]; amount?: (i: InvoiceRow) => number; tone: "danger" | "warning" | "muted" };
   const remaining = (i: InvoiceRow) => payableAmount(i) - (extras.paidSoFar.get(i.id) ?? 0);
+  // Duplikáció: azonos cég, irány, partner, összeg, dátum (és bértípus, szállás, időszak), azonos (vagy üres)
+  // számlaszám és lényegében azonos tartalom. Nem gyanús: bankköltség, kp felvétel (több ATM-felvétel egy
+  // napon), tagi kölcsön részletekben, egy számla több sora (más-más tartalom).
+  const normText = (s: string | null) => (s ?? "").toLowerCase().replace(/[^a-z0-9áéíóöőúüű]+/g, " ").trim();
+  const sameItem = (a: InvoiceRow, b: InvoiceRow) => {
+    const da = normText(a.description);
+    const db = normText(b.description);
+    return (a.invoice_number ?? "") === (b.invoice_number ?? "") && (da.includes(db) || db.includes(da));
+  };
   const dupGroups = new Map<string, InvoiceRow[]>();
   for (const i of periodItems) {
-    if (i.is_planned) continue;
-    const k = [i.company_id, i.direction, i.partner_id ?? i.counterparty_name, i.currency, Number(i.gross_amount), i.issue_date].join("|");
+    if (i.is_planned || ["bank", "cash", "loan"].includes(i.category) || Number(i.gross_amount) === 0) continue;
+    const k = [i.company_id, i.direction, i.partner_id ?? i.counterparty_name, i.currency, Number(i.gross_amount), i.issue_date, i.payroll_kind ?? "", i.lodging_id ?? "", i.period_start ?? ""].join("|");
     dupGroups.set(k, [...(dupGroups.get(k) ?? []), i]);
   }
+  const duplicates = [...dupGroups.values()].flatMap((g) => g.filter((a) => g.some((b) => b !== a && sameItem(a, b))));
   // Cégek közötti kölcsön: a másik cégnél ugyanazon a napon, ugyanakkora összeggel, ellentétes iránnyal kell lennie
   const allGroupLoans = invRes.data.filter((i) => i.category === "group_loan" && !extras.cancelled.has(i.id));
   const missingMirror = periodItems.filter(
@@ -249,8 +259,8 @@ export default async function SummaryPage({
     {
       key: "duplicates",
       title: "Lehetséges duplikáció",
-      hint: "Ugyanaz a cég, irány, partner, összeg és dátum többször — ha nem két külön tétel, az egyiket töröld.",
-      items: [...dupGroups.values()].filter((g) => g.length > 1).flat(),
+      hint: "Ugyanaz a cég, partner, összeg, dátum, számlaszám és tartalom kétszer szerepel — ha nem két külön tétel, az egyiket töröld (vagy sztornózd).",
+      items: duplicates,
       amount: (i) => Number(i.gross_amount),
       tone: "warning",
     },
