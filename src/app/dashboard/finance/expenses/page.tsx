@@ -166,7 +166,7 @@ export default async function ExpensesPage({
   };
   const rentStats = {
     count: rentRows.length,
-    sum: rentRows.filter((e) => e.currency === "HUF").reduce((s, e) => s + settledAmount(e), 0),
+    sums: rentRows.reduce((m, e) => m.set(e.currency, (m.get(e.currency) ?? 0) + settledAmount(e)), new Map<Currency, number>()),
     unpaid: rentRows.filter((e) => !e.paid_date).length,
     toInvoice: rentRows.filter((e) => tenantOf(e).some((t) => t.is_planned)).length,
     noTenant: rentRows.filter((e) => e.lodging_id && tenantOf(e).length === 0).length,
@@ -333,7 +333,10 @@ export default async function ExpensesPage({
         <Card className="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 text-sm">
           <span className="font-medium">Bérleti díjak ({rentStats.count} tétel)</span>
           <span className="tabular-nums">
-            bérbeadóknak: <span className="font-semibold">{formatMoney(rentStats.sum)}</span>
+            bérbeadóknak:{" "}
+            <span className="font-semibold">
+              {[...rentStats.sums.entries()].map(([cur, sum]) => formatMoney(sum, cur)).join(" + ")}
+            </span>
           </span>
           {rentStats.unpaid > 0 && <span className="text-danger">{rentStats.unpaid} még nincs kifizetve</span>}
           {rentStats.toInvoice > 0 && <span className="text-warning">{rentStats.toInvoice} szállásnál a bérlőnek még ki kell állítani a számlát</span>}
