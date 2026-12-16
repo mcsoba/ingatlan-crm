@@ -67,7 +67,7 @@ function overlaps(a: [string, string], b: [string, string]): boolean {
 export default async function ExpensesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ month?: string; company?: string; cat?: string; method?: string; paid?: string; q?: string; partner?: string; lodging?: string }>;
+  searchParams: Promise<{ month?: string; company?: string; cat?: string; method?: string; paid?: string; q?: string; partner?: string; lodging?: string; person?: string }>;
 }) {
   const sp = await searchParams;
   const today = todayIso();
@@ -88,10 +88,11 @@ export default async function ExpensesPage({
   const q = sp.q?.trim().replace(/[%,()]/g, " ") ?? "";
   const partner = sp.partner?.trim() ?? "";
   const lodging = /^[0-9a-f-]{36}$/i.test(sp.lodging ?? "") ? sp.lodging! : "";
+  const person = /^[0-9a-f-]{36}$/i.test(sp.person ?? "") ? sp.person! : "";
   // A hónap-lapozás és a szűrő-űrlap ugyanezeket a paramétereket viszi tovább
   const keep = (patch: Record<string, string>) => {
     const params = new URLSearchParams();
-    for (const [k, v] of Object.entries({ month, company: sp.company ?? "", cat, method, paid: paidFilter, q, partner, lodging, ...patch })) if (v) params.set(k, v);
+    for (const [k, v] of Object.entries({ month, company: sp.company ?? "", cat, method, paid: paidFilter, q, partner, lodging, person, ...patch })) if (v) params.set(k, v);
     return `/dashboard/finance/expenses?${params}`;
   };
 
@@ -114,6 +115,7 @@ export default async function ExpensesPage({
     if (paidFilter === "no") query = query.is("paid_date", null);
     if (partner) query = query.eq("counterparty_name", partner);
     if (lodging) query = query.eq("lodging_id", lodging);
+    if (person) query = query.eq("person_id", person);
     if (q) query = query.or(["description", "counterparty_name", "invoice_number", "location", "notes"].map((c) => `${c}.ilike.%${q}%`).join(","));
     return query;
   };
@@ -137,6 +139,10 @@ export default async function ExpensesPage({
   const partnerNames = [...new Set([...(partnerRes.data ?? []).map((r) => r.counterparty_name), ...(partner ? [partner] : [])])].sort((a, b) => a.localeCompare(b, "hu"));
   const lodgingOptions = options.lodgings.filter((l) => !company || l.company_id === company);
   const lodgingAddress = new Map(options.lodgings.map((l) => [l.id, l.address]));
+  const personName = new Map(options.people.map((p) => [p.id, p.name]));
+  const personOptions = options.people
+    .filter((p) => !company || p.company_id === company)
+    .map((p) => ({ value: p.id, label: `${p.name}${company ? "" : ` (${companyName.get(p.company_id) ?? "?"})`}${p.end_date ? " – kilépett" : ""}` }));
 
   // Bérleti díjak: a bérlő felé ugyanarra a szállásra és hónapra kiállított (vagy számlázandó) tételek
   const rentRows = expenses.filter((e) => e.category === "rent" && !extras.cancelled.has(e.id));
@@ -207,7 +213,7 @@ export default async function ExpensesPage({
 
   const prev = yearView ? String(y - 1) : addMonths(`${month}-01`, -1).slice(0, 7);
   const next = yearView ? String(y + 1) : addMonths(`${month}-01`, 1).slice(0, 7);
-  const filtered = !!(cat || method || paidFilter || q || partner || lodging);
+  const filtered = !!(cat || method || paidFilter || q || partner || lodging || person);
   const quickCats: { label: string; cats: string }[] = [
     { label: "Minden kiadás", cats: "" },
     { label: "Bérleti díjak", cats: "rent" },
@@ -241,6 +247,7 @@ export default async function ExpensesPage({
           today={today}
           people={(peopleRows ?? []) as { id: string; name: string; company_id: string }[]}
           lodgings={options.lodgings}
+          persons={options.people}
         />
       )}
 
@@ -326,6 +333,7 @@ export default async function ExpensesPage({
           placeholder="Szállás keresése (pl. Komlóssy)…"
           className="w-[260px]"
         />
+        <SearchSelectFilter name="person" value={person} options={personOptions} allLabel="Minden személy" placeholder="Személy keresése…" className="w-[200px]" />
         <MultiSelectFilter name="cat" options={EXPENSE_CATEGORY_VALUES.map((v) => ({ value: v, label: categoryLabel(v) }))} selected={cats} allLabel="Minden kategória" noun="kategória" />
         <select name="method" defaultValue={method} className={`${inputClass} w-auto py-1.5`}>
           <option value="">Minden fizetési mód</option>
@@ -448,6 +456,13 @@ export default async function ExpensesPage({
                       <Link href={href} className="text-[11px] tabular-nums text-muted-subtle hover:underline">
                         {e.invoice_number ?? "adatlap →"}
                       </Link>
+                      {e.person_id && personName.has(e.person_id) && (
+                        <div className="text-xs">
+                          <Link href={keep({ person: e.person_id })} className="text-accent hover:underline" title="Csak ennek a személynek a tételei">
+                            👤 {personName.get(e.person_id)}
+                          </Link>
+                        </div>
+                      )}
                       {cancelled && <div className="text-[11px] text-muted">sztornózva</div>}
                     </td>
                     <td className="px-2 py-2 text-xs">{companyName.get(e.company_id)}</td>

@@ -178,6 +178,8 @@ export async function saveInvoice(formData: FormData) {
     szja_on_top: direction === "in" && formData.get("szja_mode") === "on_top",
     paid_amount: paidAmount === null ? null : roundMoney(paidAmount, currency),
     notes: text(formData, "notes"),
+    // Opcionális személy (tag, tulajdonos, munkatárs) — csak ha az űrlapon szerepel a mező
+    ...(formData.has("person_id") ? { person_id: text(formData, "person_id") } : {}),
     updated_at: new Date().toISOString(),
   };
 
@@ -316,6 +318,7 @@ export async function createQuickExpense(formData: FormData): Promise<string> {
       vat_amount: vat,
       gross_amount: amount,
       notes: text(formData, "notes"),
+      person_id: text(formData, "person_id"),
       // Pénztár: készpénzes fizetésnél ki fizette (csak ha megadták — a 0049 migráció előtt a mező nem létezik)
       ...(method === "cash" && text(formData, "cash_person_id") ? { cash_person_id: text(formData, "cash_person_id") } : {}),
     })
@@ -346,15 +349,18 @@ export async function createQuickIncome(formData: FormData): Promise<string> {
   const received = text(formData, "received") !== "no";
   const invoiceNumber = text(formData, "invoice_number");
 
+  const category = oneOf(text(formData, "category"), INCOME_ENTRY_CATEGORY_VALUES, "other");
   const supabase = await createClient();
+  const lodging = await lodgingFields(supabase, formData, category);
   const { data, error } = await supabase
     .from("finance_invoices")
     .insert({
       agency_id: profile.agency_id,
       company_id: companyId,
       direction: "out",
+      ...lodging,
       doc_type: invoiceNumber ? "invoice" : "none",
-      category: oneOf(text(formData, "category"), INCOME_ENTRY_CATEGORY_VALUES, "other"),
+      category,
       is_planned: false,
       invoice_number: invoiceNumber,
       counterparty_name: counterparty,
@@ -371,6 +377,7 @@ export async function createQuickIncome(formData: FormData): Promise<string> {
       vat_amount: vat,
       gross_amount: amount,
       notes: text(formData, "notes"),
+      person_id: text(formData, "person_id"),
     })
     .select("id")
     .single();

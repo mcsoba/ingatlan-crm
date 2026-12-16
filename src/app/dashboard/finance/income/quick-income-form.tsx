@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { inputClass } from "@/components/ui/styles";
 import { NetVatGrossFields } from "../vat-fields";
-import { INCOME_ENTRY_CATEGORY_VALUES, PAYMENT_METHOD_LABELS, categoryLabel } from "@/lib/finance";
+import { INCOME_ENTRY_CATEGORY_VALUES, LODGING_CATEGORY_VALUES, PAYMENT_METHOD_LABELS, categoryLabel } from "@/lib/finance";
 
 function Field({ label, children, className = "" }: { label: string; children: React.ReactNode; className?: string }) {
   return (
@@ -25,11 +25,17 @@ export function QuickIncomeForm({
   defaultCompanyId,
   partners,
   today,
+  people = [],
+  lodgings = [],
 }: {
   companies: { id: string; name: string }[];
   defaultCompanyId?: string | null;
   partners: string[];
   today: string;
+  /** A cégek személyei — opcionálisan a tételhez köthetők (pl. tulajdonos) */
+  people?: { id: string; name: string; company_id: string; end_date?: string | null }[];
+  /** Szállások (bérleti díj / rezsi / kaució esetén választható) */
+  lodgings?: { id: string; address: string; company_id: string }[];
 }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
@@ -37,6 +43,11 @@ export function QuickIncomeForm({
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [received, setReceived] = useState(true);
+  const [companyId, setCompanyId] = useState(defaultCompanyId ?? companies[0]?.id ?? "");
+  const [category, setCategory] = useState<string>("rent");
+  const companyPeople = people.filter((p) => p.company_id === companyId && !p.end_date);
+  const companyLodgings = lodgings.filter((l) => l.company_id === companyId);
+  const withLodging = (LODGING_CATEGORY_VALUES as readonly string[]).includes(category);
   // Az összeg-blokk újraindítása mentés után (nettó, ÁFA, pénznem alaphelyzetbe)
   const [amountKey, setAmountKey] = useState(0);
 
@@ -79,7 +90,7 @@ export function QuickIncomeForm({
             <input name="description" required placeholder="pl. novemberi bérleti díj, kaució, jutalék" className={inputClass} />
           </Field>
           <Field label="Melyik cégünkhöz">
-            <select name="company_id" required defaultValue={defaultCompanyId ?? companies[0]?.id} className={inputClass}>
+            <select name="company_id" required value={companyId} onChange={(e) => setCompanyId(e.target.value)} className={inputClass}>
               {companies.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -91,7 +102,7 @@ export function QuickIncomeForm({
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <NetVatGrossFields key={amountKey} defaultRate="0" />
           <Field label="Kategória">
-            <select name="category" defaultValue="rent" className={inputClass}>
+            <select name="category" value={category} onChange={(e) => setCategory(e.target.value)} className={inputClass}>
               {INCOME_ENTRY_CATEGORY_VALUES.map((v) => (
                 <option key={v} value={v}>
                   {categoryLabel(v)}
@@ -100,6 +111,26 @@ export function QuickIncomeForm({
             </select>
           </Field>
         </div>
+        {withLodging && (
+          <div className="grid gap-3 rounded-lg border border-border-subtle bg-background/40 p-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Field label="Szállás" className="sm:col-span-2">
+              <select name="lodging_id" defaultValue="" className={inputClass}>
+                <option value="">— nincs szálláshoz kötve —</option>
+                {companyLodgings.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.address}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Időszak kezdete">
+              <input type="date" name="period_start" className={inputClass} />
+            </Field>
+            <Field label="Időszak vége">
+              <input type="date" name="period_end" className={inputClass} />
+            </Field>
+          </div>
+        )}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Hogyan jött">
             <select name="payment_method" defaultValue="transfer" className={inputClass}>
@@ -112,6 +143,17 @@ export function QuickIncomeForm({
           </Field>
           <Field label="Számlaszám (ha volt számla)">
             <input name="invoice_number" placeholder="pl. WRKR-2026-227" className={inputClass} />
+          </Field>
+          <Field label="Személy (opcionális)">
+            <select name="person_id" key={companyId} defaultValue="" className={inputClass}>
+              <option value="">—</option>
+              {companyPeople.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+            <span className="text-[11px] text-muted-subtle">pl. tulajdonos, tag — a lista szűrhető rá</span>
           </Field>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

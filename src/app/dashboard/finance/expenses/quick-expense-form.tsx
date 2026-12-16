@@ -29,6 +29,7 @@ export function QuickExpenseForm({
   today,
   people = [],
   lodgings = [],
+  persons = [],
 }: {
   agencyId: string;
   companies: { id: string; name: string }[];
@@ -39,6 +40,8 @@ export function QuickExpenseForm({
   people?: { id: string; name: string; company_id: string }[];
   /** Szállások (bérleti díj / rezsi / kaució esetén választható) */
   lodgings?: { id: string; address: string; company_id: string }[];
+  /** A cégek személyei — opcionálisan a tételhez köthetők (pl. tulajdonos) */
+  persons?: { id: string; name: string; company_id: string; end_date: string | null }[];
 }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
@@ -54,6 +57,7 @@ export function QuickExpenseForm({
   const [category, setCategory] = useState<string>("supplies");
   const companyLodgings = lodgings.filter((l) => l.company_id === companyId);
   const withLodging = (LODGING_CATEGORY_VALUES as readonly string[]).includes(category);
+  const companyPersons = persons.filter((p) => p.company_id === companyId && !p.end_date);
   // Az összeg-blokk újraindítása mentés után (nettó, ÁFA, pénznem alaphelyzetbe)
   const [amountKey, setAmountKey] = useState(0);
 
@@ -174,6 +178,17 @@ export function QuickExpenseForm({
           ) : null}
           <Field label="Számlaszám (ha van)">
             <input name="invoice_number" className={inputClass} />
+          </Field>
+          <Field label="Személy (opcionális)">
+            <select name="person_id" key={companyId} defaultValue="" className={inputClass}>
+              <option value="">—</option>
+              {companyPersons.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+            <span className="text-[11px] text-muted-subtle">pl. tulajdonos, tag — a lista szűrhető rá</span>
           </Field>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">

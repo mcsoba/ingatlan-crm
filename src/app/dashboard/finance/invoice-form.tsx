@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { saveInvoice } from "./actions";
+import type { PersonOption } from "./data";
 import { VatRateInput } from "./vat-fields";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -50,6 +51,7 @@ export function InvoiceForm({
   companies,
   partners,
   lodgings = [],
+  people = [],
   defaultDirection,
   defaultCompanyId,
   returnTo,
@@ -59,11 +61,15 @@ export function InvoiceForm({
   properties?: { id: string; address: string }[];
   partners: string[];
   lodgings?: { id: string; address: string }[];
+  people?: PersonOption[];
   defaultDirection: Direction;
   defaultCompanyId?: string;
   returnTo: string;
 }) {
   const [direction, setDirection] = useState<Direction>(invoice?.direction ?? defaultDirection);
+  const [companyId, setCompanyId] = useState(invoice?.company_id ?? defaultCompanyId ?? companies[0]?.id ?? "");
+  // A cég aktív személyei + a tételhez már kötött (akár kilépett) személy
+  const companyPeople = people.filter((p) => p.company_id === companyId && (!p.end_date || p.id === invoice?.person_id));
   const [currency, setCurrency] = useState<Currency>(invoice?.currency ?? "HUF");
   const [net, setNet] = useState(amountText(invoice?.net_amount));
   const [rate, setRate] = useState(
@@ -96,7 +102,7 @@ export function InvoiceForm({
         <div className={sectionLabelClass}>Alapadatok</div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Cég">
-            <select name="company_id" required defaultValue={invoice?.company_id ?? defaultCompanyId ?? companies[0]?.id} className={inputClass}>
+            <select name="company_id" required value={companyId} onChange={(e) => setCompanyId(e.target.value)} className={inputClass}>
               {companies.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -177,6 +183,20 @@ export function InvoiceForm({
               </select>
             </Field>
           )}
+          <Field
+            label="Személy (opcionális)"
+            help="Kategóriától függetlenül egy személyhez köthető (pl. cégtulajdonos, tag, munkatárs) — a Kiadások / Bevételek listája személyre szűrhető"
+          >
+            <select name="person_id" key={companyId} defaultValue={invoice?.company_id === companyId ? (invoice?.person_id ?? "") : ""} className={inputClass}>
+              <option value="">—</option>
+              {companyPeople.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                  {p.end_date ? " (kilépett)" : ""}
+                </option>
+              ))}
+            </select>
+          </Field>
         </div>
       </Card>
 

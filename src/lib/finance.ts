@@ -105,6 +105,8 @@ export type InvoiceRow = {
   schedule_id: string | null;
   partner_id: string | null;
   lodging_id: string | null;
+  // Opcionális személy (cégtulajdonos, tag, munkatárs) — kategóriától független szűréshez
+  person_id: string | null;
   direction: Direction;
   doc_type: DocType;
   category: string;
@@ -137,7 +139,7 @@ export type InvoiceRow = {
 };
 
 export const INVOICE_SELECT =
-  "id, company_id, schedule_id, partner_id, lodging_id, direction, doc_type, category, is_planned, invoice_number, counterparty_name, counterparty_tax_number, contact_id, property_id, location, description, period_start, period_end, issue_date, fulfillment_date, due_date, paid_date, bank_booked_date, payment_method, currency, net_amount, vat_rate, vat_amount, gross_amount, szja_withheld, szja_on_top, paid_amount, notes";
+  "id, company_id, schedule_id, partner_id, lodging_id, direction, doc_type, category, is_planned, invoice_number, counterparty_name, counterparty_tax_number, contact_id, property_id, location, description, period_start, period_end, issue_date, fulfillment_date, due_date, paid_date, bank_booked_date, payment_method, currency, net_amount, vat_rate, vat_amount, gross_amount, szja_withheld, szja_on_top, paid_amount, notes, person_id";
 
 export type ScheduleRow = {
   id: string;
