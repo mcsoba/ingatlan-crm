@@ -180,7 +180,8 @@ export default async function ExpensesPage({
     for (const r of rows ?? []) receiptCount.set(r.invoice_id, (receiptCount.get(r.invoice_id) ?? 0) + 1);
   }
 
-  const totals = new Map<Currency, number>();
+  // Devizánként: összes költség, ebből kifizetve / még fizetendő (és abból a törzsből várható)
+  const totals = new Map<Currency, { total: number; paid: number; open: number; planned: number }>();
   const byCompany = new Map<string, number>();
   // A kp felvétel, a kölcsön és a kaució a listában marad, de nem költség — külön összegezzük
   const nonCost = new Map<string, number>();
@@ -191,7 +192,14 @@ export default async function ExpensesPage({
       if (e.currency === "HUF") nonCost.set(e.category, (nonCost.get(e.category) ?? 0) + amount);
       continue;
     }
-    totals.set(e.currency, (totals.get(e.currency) ?? 0) + amount);
+    const t = totals.get(e.currency) ?? { total: 0, paid: 0, open: 0, planned: 0 };
+    t.total += amount;
+    if (e.paid_date) t.paid += amount;
+    else {
+      t.open += amount;
+      if (e.is_planned) t.planned += amount;
+    }
+    totals.set(e.currency, t);
     if (e.currency === "HUF") byCompany.set(e.company_id, (byCompany.get(e.company_id) ?? 0) + amount);
   }
   const unpaidCount = expenses.filter((e) => !e.paid_date && !extras.cancelled.has(e.id)).length;
@@ -264,9 +272,19 @@ export default async function ExpensesPage({
           </Link>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          {[...totals.entries()].map(([cur, sum]) => (
-            <span key={cur} className="font-semibold tabular-nums">
-              Költség összesen: {formatMoney(sum, cur)}
+          {[...totals.entries()].map(([cur, t]) => (
+            <span key={cur} className="flex flex-col tabular-nums" title="Az időszak minden költsége: a kifizetett, a még ki nem fizetett és a törzsből várható tételek is">
+              <span className="font-semibold">Költség összesen: {formatMoney(t.total, cur)}</span>
+              <span className="text-xs">
+                <span className="text-success">ebből kifizetve: {formatMoney(t.paid, cur)}</span>
+                {t.open > 0 && (
+                  <>
+                    {" · "}
+                    <span className="text-danger">még fizetendő: {formatMoney(t.open, cur)}</span>
+                    {t.planned > 0 && <span className="text-muted"> (ebből várható, törzsből: {formatMoney(t.planned, cur)})</span>}
+                  </>
+                )}
+              </span>
             </span>
           ))}
           {[...nonCost.entries()].map(([c, sum]) => (
