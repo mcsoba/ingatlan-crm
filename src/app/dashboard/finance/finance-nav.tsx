@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 // A cég kiválasztása az oldalsáv globális cégválasztójával történik.
 const TABS = [
   { href: "/dashboard/finance", label: "Áttekintés" },
+  { href: "/dashboard/finance/summary", label: "Eredmény" },
   { href: "/dashboard/finance/income", label: "Bevételek" },
   { href: "/dashboard/finance/expenses", label: "Kiadások" },
   { href: "/dashboard/finance/cash", label: "Pénztár" },
