@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { inputClass } from "@/components/ui/styles";
 import {
   CATEGORIES,
   INVOICE_SELECT,
@@ -31,6 +32,7 @@ export const dynamic = "force-dynamic";
 const MONTH_NAMES = ["január", "február", "március", "április", "május", "június", "július", "augusztus", "szeptember", "október", "november", "december"];
 const SHORT_MONTHS = ["jan", "feb", "márc", "ápr", "máj", "jún", "júl", "aug", "szept", "okt", "nov", "dec"];
 const TOTAL = "__total";
+const DEFAULT_EUR_RATE = 390;
 
 /** Összeg cégenként (+ összesen) egy sorhoz */
 type Cells = Map<string, number>;
@@ -62,7 +64,7 @@ const sumOf = (m: Map<string, Cells>, col: string) => [...m.values()].reduce((s,
 export default async function SummaryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ month?: string; company?: string; basis?: string }>;
+  searchParams: Promise<{ month?: string; company?: string; basis?: string; rate?: string }>;
 }) {
   const sp = await searchParams;
   const today = todayIso();
@@ -75,6 +77,9 @@ export default async function SummaryPage({
   const rangeStart = yearView ? `${y}-01-01` : `${month}-01`;
   const rangeEnd = yearView ? `${y}-12-31` : `${month}-${daysInMonth(y, m)}`;
   const basis = sp.basis === "all" ? "all" : "paid";
+  // Euró → forint a közös összesítőhöz (átírható; a pontos könyvelési árfolyam tételenként eltérhet)
+  const rateNum = Number((sp.rate ?? "").replace(",", "."));
+  const rate = Number.isFinite(rateNum) && rateNum > 100 && rateNum < 1000 ? rateNum : DEFAULT_EUR_RATE;
 
   const companies = await listCompanies();
   if (!companies.length) return <EmptyState icon={Building} title="Még nincs cég felvéve" description="Előbb vedd fel a cégeket a Cégek fülön." />;
@@ -85,7 +90,7 @@ export default async function SummaryPage({
   const columns = shown.length > 1 ? [...shown.map((c) => ({ id: c.id, name: c.name })), { id: TOTAL, name: "Összesen" }] : [{ id: shown[0].id, name: shown[0].name }];
   const companyParamOut = shown.length > 1 ? "all" : shown[0].id;
   const link = (patch: Record<string, string>) =>
-    `/dashboard/finance/summary?${new URLSearchParams({ month, company: companyParamOut, basis, ...patch })}`;
+    `/dashboard/finance/summary?${new URLSearchParams({ month, company: companyParamOut, basis, ...(rate !== DEFAULT_EUR_RATE ? { rate: String(rate) } : {}), ...patch })}`;
 
   const supabase = await createClient();
   const [invRes, balRes, extras] = await Promise.all([
@@ -201,6 +206,66 @@ export default async function SummaryPage({
             : "Az időszak minden tétele: a kifizetett, a még ki nem fizetett és a törzsből várható is (a tétel időszaka szerint)."}
         </span>
       </div>
+
+      {ledgers.has("EUR") &&
+        (() => {
+          // Mindkét deviza együtt, forintra átszámolva
+          const conv = (pick: (led: Ledger, col: string) => number, col: string) =>
+            [...ledgers.entries()].reduce((s, [cur, led]) => s + pick(led, col) * (cur === "EUR" ? rate : 1), 0);
+          const rows: { label: string; pick: (led: Ledger, col: string) => number; tone?: string; signed?: boolean; strong?: boolean }[] = [
+            { label: "Bevételek", pick: (l, c) => sumOf(l.income, c), tone: "text-success" },
+            { label: "Költségek", pick: (l, c) => sumOf(l.expense, c), tone: "text-danger" },
+            { label: "Eredmény", pick: (l, c) => sumOf(l.income, c) - sumOf(l.expense, c), signed: true, strong: true },
+            { label: "Egyéb pénzmozgás (kölcsön, kaució, osztalék)", pick: (l, c) => sumOf(l.other, c), signed: true },
+            { label: "Maradék pénz", pick: (l, c) => sumOf(l.income, c) - sumOf(l.expense, c) + sumOf(l.other, c), signed: true, strong: true },
+          ];
+          return (
+            <Card className="overflow-x-auto border-accent/40 p-0">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3">
+                <div className="text-sm font-semibold">Mindkét deviza együtt, forintra átszámolva</div>
+                <form action="/dashboard/finance/summary" className="flex items-center gap-1.5 text-xs text-muted">
+                  <input type="hidden" name="month" value={month} />
+                  <input type="hidden" name="company" value={companyParamOut} />
+                  <input type="hidden" name="basis" value={basis} />
+                  <label htmlFor="eur-rate">1 € =</label>
+                  <input id="eur-rate" name="rate" defaultValue={String(rate)} inputMode="decimal" className={`${inputClass} w-20 py-1 text-right`} />
+                  <span>Ft</span>
+                  <button type="submit" className={buttonVariants("secondary", "sm")}>
+                    Számol
+                  </button>
+                </form>
+              </div>
+              <table className="w-full min-w-[640px] text-sm">
+                <thead>
+                  <tr className="border-b border-border text-xs text-muted">
+                    <th className="px-4 py-2 text-left font-medium">{periodLabel}</th>
+                    {columns.map((c) => (
+                      <th key={c.id} className={`${thClass} ${c.id === TOTAL ? "text-foreground" : ""}`}>
+                        {c.name}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.label} className={`border-b border-border-subtle last:border-0 ${r.strong ? "font-semibold" : ""}`}>
+                      <td className={`px-4 py-1.5 ${r.tone ?? ""}`}>{r.label}</td>
+                      {columns.map((c) => {
+                        const v = conv(r.pick, c.id);
+                        return (
+                          <td key={c.id} className={`${tdClass} ${r.tone ?? ""} ${r.label === "Maradék pénz" ? "text-base" : ""}`}>
+                            {r.signed ? signed(v, "HUF") : money(v, "HUF")}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="px-4 pb-3 text-[11px] text-muted">Az euró tételek {formatMoney(rate)}/€ árfolyamon számolva — a részletek devizánként lent.</p>
+            </Card>
+          );
+        })()}
 
       {[...ledgers.entries()].map(([cur, led]) => {
         const incomeTotal = (col: string) => sumOf(led.income, col);
