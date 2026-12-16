@@ -41,6 +41,8 @@ export function ScheduleForm({
   companies,
   partners,
   lodgings = [],
+  people = [],
+  schedulePerson = false,
   defaultCompanyId,
   today,
   generatedCount,
@@ -50,11 +52,16 @@ export function ScheduleForm({
   properties?: { id: string; address: string }[];
   partners: string[];
   lodgings?: { id: string; address: string }[];
+  people?: { id: string; name: string; company_id: string; end_date: string | null }[];
+  /** A 0056-os migráció lefutott-e (törzs → személy) */
+  schedulePerson?: boolean;
   defaultCompanyId?: string;
   today: string;
   generatedCount?: number;
 }) {
   const monthStart = `${today.slice(0, 7)}-01`;
+  const [companyId, setCompanyId] = useState(schedule?.company_id ?? defaultCompanyId ?? companies[0]?.id ?? "");
+  const companyPeople = people.filter((p) => p.company_id === companyId && (!p.end_date || p.id === schedule?.person_id));
   const [direction, setDirection] = useState<Direction>(schedule?.direction ?? "out");
   const [currency, setCurrency] = useState<Currency>(schedule?.currency ?? "HUF");
   const [net, setNet] = useState(schedule ? String(Number(schedule.net_amount)).replace(".", ",") : "");
@@ -102,7 +109,7 @@ export function ScheduleForm({
         <div className={sectionLabelClass}>Kinek, miről</div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Cég">
-            <select name="company_id" required defaultValue={schedule?.company_id ?? defaultCompanyId ?? companies[0]?.id} className={inputClass}>
+            <select name="company_id" required value={companyId} onChange={(e) => setCompanyId(e.target.value)} className={inputClass}>
               {companies.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -158,6 +165,20 @@ export function ScheduleForm({
               ))}
             </select>
           </Field>
+          {schedulePerson && (
+            <Field label="Személy (opcionális)">
+              <select name="person_id" key={companyId} defaultValue={schedule?.company_id === companyId ? (schedule?.person_id ?? "") : ""} className={inputClass}>
+                <option value="">—</option>
+                {companyPeople.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                    {p.end_date ? " (kilépett)" : ""}
+                  </option>
+                ))}
+              </select>
+              <span className="text-[11px] text-muted-subtle">pl. tulajdonos — minden havi tétele hozzá kerül, szűrhető rá</span>
+            </Field>
+          )}
           <Field label="Számla tartalma" className="sm:col-span-2">
             <input
               name="description"

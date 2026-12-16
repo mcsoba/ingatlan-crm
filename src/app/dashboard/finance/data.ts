@@ -68,7 +68,7 @@ export async function loadInvoices(supabase: SupabaseClient, f: InvoiceFilters, 
 export type PersonOption = { id: string; name: string; company_id: string; end_date: string | null };
 
 export async function loadFormOptions(supabase: SupabaseClient) {
-  const [companies, properties, partners, registered, lodgings, people] = await Promise.all([
+  const [companies, properties, partners, registered, lodgings, people, schedulePersonProbe] = await Promise.all([
     supabase.from("finance_companies").select("id, name").order("sort_order").order("name"),
     supabase.from("properties").select("id, address").is("deleted_at", null).order("address"),
     supabase.from("finance_invoices").select("counterparty_name").order("created_at", { ascending: false }).limit(1000),
@@ -77,6 +77,8 @@ export async function loadFormOptions(supabase: SupabaseClient) {
     supabase.from("finance_lodgings").select("id, address, company_id").order("address"),
     // A cégek személyei (tagok, tulajdonosok, munkatársak) — tételhez opcionálisan köthetők
     supabase.from("finance_company_people").select("id, name, company_id, end_date").order("name"),
+    // A törzs személy-mezője a 0056-os migráció után érhető el
+    supabase.from("finance_schedules").select("person_id").limit(1),
   ]);
   const names = [
     ...(registered.data ?? []).map((p) => p.name as string),
@@ -88,6 +90,7 @@ export async function loadFormOptions(supabase: SupabaseClient) {
     partners: [...new Set(names)].sort((a, b) => a.localeCompare(b, "hu")),
     lodgings: (lodgings.data ?? []) as { id: string; address: string; company_id: string }[],
     people: (people.data ?? []) as PersonOption[],
+    schedulePerson: !schedulePersonProbe.error,
   };
 }
 

@@ -12,7 +12,6 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
   INVOICE_SELECT,
-  SCHEDULE_SELECT,
   STATUS_VARIANT,
   formatMoney,
   formatPeriod,
@@ -35,7 +34,7 @@ export default async function ScheduleDetailPage({
   const supabase = await createClient();
   const extras = await loadInvoiceExtras(supabase);
   const [{ data }, { data: invoiceData }, options] = await Promise.all([
-    supabase.from("finance_schedules").select(SCHEDULE_SELECT).eq("id", id).maybeSingle(),
+    supabase.from("finance_schedules").select("*").eq("id", id).maybeSingle(),
     supabase.from("finance_invoices").select(INVOICE_SELECT).eq("schedule_id", id).order("period_start", { ascending: false }).limit(24),
     loadFormOptions(supabase),
   ]);

@@ -171,6 +171,8 @@ export type ScheduleRow = {
   active: boolean;
   next_period_start: string;
   notes: string | null;
+  /** A 0056-os migráció után: a törzsből készülő tételek személye */
+  person_id?: string | null;
 };
 
 export const SCHEDULE_SELECT =

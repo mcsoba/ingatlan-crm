@@ -1,6 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
-  SCHEDULE_SELECT,
   addDays,
   computeGross,
   nextPeriodStart,
@@ -25,7 +24,8 @@ const MAX_PER_SCHEDULE = 24;
 export async function generateDueInvoices(client: SupabaseClient, today = todayIso()) {
   const { data, error } = await client
     .from("finance_schedules")
-    .select(`agency_id, ${SCHEDULE_SELECT}`)
+    // „*”: a 0056-os migráció (person_id) előtt és után is működik
+    .select("*")
     .eq("active", true);
   if (error) return { created: 0, error: error.message };
 
@@ -55,6 +55,7 @@ export async function generateDueInvoices(client: SupabaseClient, today = todayI
         location: s.location,
         partner_id: s.partner_id,
         lodging_id: s.lodging_id,
+        person_id: s.person_id ?? null,
         description: s.description,
         period_start: occ.periodStart,
         period_end: occ.periodEnd,

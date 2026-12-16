@@ -440,6 +440,8 @@ export async function saveSchedule(formData: FormData) {
     lead_days: int("lead_days", 7, 0, 60),
     active: formData.get("active") !== "off",
     notes: text(formData, "notes"),
+    // Személy (0056-os migráció után; az űrlap csak akkor mutatja a mezőt)
+    ...(formData.has("person_id") ? { person_id: text(formData, "person_id") } : {}),
     updated_at: new Date().toISOString(),
   };
 
@@ -452,6 +454,15 @@ export async function saveSchedule(formData: FormData) {
       .update(firstPeriod ? { ...payload, next_period_start: nextPeriod } : payload)
       .eq("id", id);
     if (error) throw error;
+    // A törzs személye a belőle már elkészült tételekre is rákerül (a bértételek kivételével)
+    if (formData.has("person_id")) {
+      const { error: personError } = await supabase
+        .from("finance_invoices")
+        .update({ person_id: text(formData, "person_id") })
+        .eq("schedule_id", id)
+        .is("payroll_kind", null);
+      if (personError) throw personError;
+    }
   } else {
     const { error } = await supabase
       .from("finance_schedules")
