@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { Plus, X } from "lucide-react";
 import { saveInvoice } from "./actions";
 import type { PersonOption } from "./data";
 import { VatRateInput } from "./vat-fields";
@@ -25,6 +26,7 @@ import {
   SZJA_MODE_LABELS,
   szjaMode,
   type SzjaMode,
+  type VatLine,
 } from "@/lib/finance";
 
 type Option = { id: string; name: string };
@@ -47,12 +49,32 @@ function amountText(n: number | null | undefined): string {
   return String(n).replace(".", ",");
 }
 
+type AmountLine = { key: number; net: string; rate: string; grossOverride: string | null };
+
+/** Az Összeg blokk kezdő sorai: tárolt bontás, vagy a tétel egyetlen sora (új tételnél üres sor). */
+function initialLines(invoice: InvoiceRow | undefined, vatLines: VatLine[] | null, direction: Direction): AmountLine[] {
+  const currency = invoice?.currency ?? "HUF";
+  const line = (key: number, net: number, rate: number | null, gross: number): AmountLine => ({
+    key,
+    net: amountText(net),
+    rate: rate === null ? "" : String(Number(rate)),
+    // A bruttó addig számolódik, amíg kézzel át nem írják
+    grossOverride: gross !== computeGross(net, rate, currency).gross ? amountText(gross) : null,
+  });
+  if (vatLines?.length) return vatLines.map((l, i) => line(i, l.net, l.rate, l.gross));
+  if (invoice) {
+    return [line(0, Number(invoice.net_amount), invoice.vat_rate === null ? null : Number(invoice.vat_rate), Number(invoice.gross_amount))];
+  }
+  return [{ key: 0, net: "", rate: direction === "out" ? "0" : "27", grossOverride: null }];
+}
+
 export function InvoiceForm({
   invoice,
   companies,
   partners,
   lodgings = [],
   people = [],
+  vatLines = null,
   defaultDirection,
   defaultCompanyId,
   returnTo,
@@ -63,6 +85,8 @@ export function InvoiceForm({
   partners: string[];
   lodgings?: { id: string; address: string }[];
   people?: PersonOption[];
+  /** Vegyes ÁFA-kulcsú számla sorai (0059) — szerkesztéskor */
+  vatLines?: VatLine[] | null;
   defaultDirection: Direction;
   defaultCompanyId?: string;
   returnTo: string;
@@ -72,21 +96,21 @@ export function InvoiceForm({
   // A cég aktív személyei + a tételhez már kötött (akár kilépett) személy
   const companyPeople = people.filter((p) => p.company_id === companyId && (!p.end_date || p.id === invoice?.person_id));
   const [currency, setCurrency] = useState<Currency>(invoice?.currency ?? "HUF");
-  const [net, setNet] = useState(amountText(invoice?.net_amount));
-  const [rate, setRate] = useState(
-    invoice ? (invoice.vat_rate === null ? "" : String(Number(invoice.vat_rate))) : direction === "out" ? "0" : "27",
-  );
-  // A bruttó addig számolódik, amíg kézzel át nem írják
-  const [grossOverride, setGrossOverride] = useState<string | null>(
-    invoice && Number(invoice.gross_amount) !== computeGross(Number(invoice.net_amount), invoice.vat_rate, invoice.currency).gross
-      ? amountText(invoice.gross_amount)
-      : null,
-  );
+  const [lines, setLines] = useState<AmountLine[]>(() => initialLines(invoice, vatLines, direction));
+  const nextKey = useRef(lines.length);
   const [szja, setSzja] = useState<SzjaMode>(invoice ? szjaMode(invoice) : "none");
 
-  const netNum = parseAmount(net) ?? 0;
-  const computed = computeGross(roundMoney(netNum, currency), rate === "" ? null : Number(rate), currency);
-  const grossNum = grossOverride !== null ? (parseAmount(grossOverride) ?? 0) : computed.gross;
+  const calc = lines.map((l) => {
+    const netNum = roundMoney(parseAmount(l.net) ?? 0, currency);
+    const computed = computeGross(netNum, l.rate === "" ? null : Number(l.rate), currency);
+    const gross = l.grossOverride !== null ? roundMoney(parseAmount(l.grossOverride) ?? 0, currency) : computed.gross;
+    return { net: netNum, computed, gross };
+  });
+  const netTotal = roundMoney(calc.reduce((sum, c) => sum + c.net, 0), currency);
+  const grossNum = roundMoney(calc.reduce((sum, c) => sum + c.gross, 0), currency);
+  const setLine = (key: number, patch: Partial<AmountLine>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  const addLine = () =>
+    setLines((ls) => [...ls, { key: nextKey.current++, net: "", rate: ls[ls.length - 1]?.rate === "27" ? "0" : "27", grossOverride: null }]);
   const withheld = direction === "in" && szja !== "none" ? szjaAmount(grossNum, currency) : 0;
 
   return (
@@ -230,31 +254,73 @@ export function InvoiceForm({
 
       <Card className="flex flex-col gap-4 p-5">
         <div className={sectionLabelClass}>Összeg</div>
-        <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
-          <Field label="Pénznem">
-            <select name="currency" value={currency} onChange={(e) => setCurrency(e.target.value as Currency)} className={inputClass}>
-              <option value="HUF">Forint (HUF)</option>
-              <option value="EUR">Euró (EUR)</option>
-            </select>
-          </Field>
-          <Field label="Nettó">
-            <input name="net_amount" inputMode="decimal" value={net} onChange={(e) => setNet(e.target.value)} className={inputClass} />
-          </Field>
-          <Field label="ÁFA-kulcs" help="Lakásbérleti díj általában ÁFA-mentes (0% / AAM). Magánszemély bérbeadónál: „Nincs ÁFA”. A legtöbb szolgáltatás és termék 27%.">
-            <VatRateInput value={rate} onChange={setRate} options={VAT_OPTIONS} />
-          </Field>
-          <Field label="ÁFA">
-            <input disabled value={formatMoney(grossNum - roundMoney(netNum, currency), currency)} className={`${inputClass} opacity-70`} />
-          </Field>
-          <Field label="Bruttó" hint={grossOverride !== null ? "Kézzel megadva" : "Automatikusan számolva — átírható"}>
-            <input
-              name="gross_amount"
-              inputMode="decimal"
-              value={grossOverride ?? amountText(computed.gross)}
-              onChange={(e) => setGrossOverride(e.target.value)}
-              className={inputClass}
-            />
-          </Field>
+        <input type="hidden" name="line_count" value={lines.length} />
+        {lines.map((l, i) => {
+          const c = calc[i];
+          return (
+            <div key={l.key} className="grid items-start gap-4 sm:grid-cols-3 lg:grid-cols-5">
+              {i === 0 ? (
+                <Field label="Pénznem">
+                  <select name="currency" value={currency} onChange={(e) => setCurrency(e.target.value as Currency)} className={inputClass}>
+                    <option value="HUF">Forint (HUF)</option>
+                    <option value="EUR">Euró (EUR)</option>
+                  </select>
+                </Field>
+              ) : (
+                <div className="flex items-center justify-between gap-2 sm:pt-7">
+                  <span className="text-sm text-muted">{i + 1}. sor</span>
+                  <button
+                    type="button"
+                    onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}
+                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted hover:bg-danger-soft hover:text-danger"
+                    aria-label={`${i + 1}. sor törlése`}
+                  >
+                    <X className="h-3.5 w-3.5" /> Törlés
+                  </button>
+                </div>
+              )}
+              <Field label="Nettó">
+                <input name={`net_amount__${i}`} inputMode="decimal" value={l.net} onChange={(e) => setLine(l.key, { net: e.target.value })} className={inputClass} />
+              </Field>
+              <Field
+                label="ÁFA-kulcs"
+                help={
+                  i === 0
+                    ? "Lakásbérleti díj általában ÁFA-mentes (0% / AAM). Magánszemély bérbeadónál: „Nincs ÁFA”. A legtöbb szolgáltatás és termék 27%. Ha a számlán több ÁFA-kulcs szerepel (pl. egy rész 27%, egy rész mentes), adj hozzá sort."
+                    : undefined
+                }
+              >
+                <VatRateInput value={l.rate} onChange={(rate) => setLine(l.key, { rate })} options={VAT_OPTIONS} name={`vat_rate__${i}`} />
+              </Field>
+              <Field label="ÁFA">
+                <input disabled value={formatMoney(c.gross - c.net, currency)} className={`${inputClass} opacity-70`} />
+              </Field>
+              <Field label="Bruttó" hint={l.grossOverride !== null ? "Kézzel megadva" : "Automatikusan számolva — átírható"}>
+                <input
+                  name={`gross_amount__${i}`}
+                  inputMode="decimal"
+                  value={l.grossOverride ?? amountText(c.computed.gross)}
+                  onChange={(e) => setLine(l.key, { grossOverride: e.target.value })}
+                  className={inputClass}
+                />
+              </Field>
+            </div>
+          );
+        })}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={addLine}
+            className="inline-flex items-center gap-1 rounded-md border border-dashed border-border px-3 py-1.5 text-sm text-muted hover:border-accent hover:text-foreground"
+          >
+            <Plus className="h-4 w-4" /> Sor hozzáadása (más ÁFA-kulccsal)
+          </button>
+          {lines.length > 1 && (
+            <span className="text-sm text-foreground">
+              Összesen: nettó <strong>{formatMoney(netTotal, currency)}</strong> · ÁFA <strong>{formatMoney(grossNum - netTotal, currency)}</strong> · bruttó{" "}
+              <strong>{formatMoney(grossNum, currency)}</strong>
+            </span>
+          )}
         </div>
         {direction === "in" && (
           <label className="flex flex-col gap-1 text-sm">

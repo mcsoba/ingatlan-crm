@@ -296,6 +296,40 @@ export function computeGross(net: number, vatRate: number | null, currency: Curr
   return { vat, gross: roundMoney(net + vat, currency) };
 }
 
+/**
+ * Vegyes ÁFA-kulcsú számla egy sora (0059, `finance_invoices.vat_lines`): pl. a díj egy része 27%-os,
+ * egy része ÁFA-mentes. Csak 2+ sornál tárolódik; a tétel nettó / ÁFA / bruttó összege a sorok összege.
+ */
+export type VatLine = { net: number; rate: number | null; vat: number; gross: number };
+
+/** Az adatbázisból jövő `vat_lines` ellenőrzése — hibás / 2-nél kevesebb sor esetén null. */
+export function parseVatLines(raw: unknown): VatLine[] | null {
+  if (!Array.isArray(raw) || raw.length < 2) return null;
+  const lines: VatLine[] = [];
+  for (const r of raw) {
+    if (!r || typeof r !== "object") return null;
+    const o = r as Record<string, unknown>;
+    const net = Number(o.net);
+    const vat = Number(o.vat);
+    const gross = Number(o.gross);
+    const rate = o.rate === null || o.rate === undefined ? null : Number(o.rate);
+    if (![net, vat, gross].every(Number.isFinite) || (rate !== null && !Number.isFinite(rate))) return null;
+    lines.push({ net, rate, vat, gross });
+  }
+  return lines;
+}
+
+/** ÁFA-kulcs szövegesen: 27% · 0% / mentes · Nincs ÁFA. */
+export function vatRateText(rate: number | null): string {
+  if (rate === null) return "Nincs ÁFA";
+  return Number(rate) === 0 ? "0% / mentes" : `${Number(rate)}%`;
+}
+
+/** Vegyes kulcsnál a sorok kulcsai: „27% + 0% / mentes”. */
+export function vatLinesText(lines: VatLine[]): string {
+  return [...new Set(lines.map((l) => vatRateText(l.rate)))].join(" + ");
+}
+
 export function szjaAmount(gross: number, currency: Currency = "HUF"): number {
   return roundMoney(gross * SZJA_BASE_RATIO * SZJA_RATE, currency);
 }

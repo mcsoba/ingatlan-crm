@@ -25,7 +25,10 @@ import {
   invoiceStatus,
   payableAmount,
   statusLabel,
+  parseVatLines,
   todayIso,
+  vatLinesText,
+  vatRateText,
   type InvoiceRow,
 } from "@/lib/finance";
 
@@ -53,13 +56,16 @@ export default async function InvoiceDetailPage({
   const today = todayIso();
   // Sztornó-kapcsolat és részletfizetés (0050) — a migráció előtt ezek a lekérdezések hibát adnak, ilyenkor nincs panel
   const LINKED = "id, invoice_number, issue_date, gross_amount, description";
-  const [payRes, selfRes, byRes, irrRes] = await Promise.all([
+  const [payRes, selfRes, byRes, irrRes, linesRes] = await Promise.all([
     supabase.from("finance_payments").select("id, paid_date, amount, payment_method, note").eq("invoice_id", id).order("paid_date"),
     supabase.from("finance_invoices").select("corrects_invoice_id").eq("id", id).maybeSingle(),
     supabase.from("finance_invoices").select(LINKED).eq("corrects_invoice_id", id).order("issue_date"),
     // „nem releváns” jelölés (0058) — a migráció előtt hiba, ilyenkor nincs jelölés
     supabase.from("finance_invoices").select("not_relevant").eq("id", id).maybeSingle(),
+    // vegyes ÁFA-kulcsú sorok (0059) — a migráció előtt hiba, ilyenkor egy sor
+    supabase.from("finance_invoices").select("vat_lines").eq("id", id).maybeSingle(),
   ]);
+  const vatLines = linesRes.error ? null : parseVatLines((linesRes.data as { vat_lines?: unknown } | null)?.vat_lines);
   const extrasReady = !payRes.error && !selfRes.error;
   const payments = (payRes.data ?? []) as PaymentRow[];
   const correctedBy = (byRes.data ?? []) as LinkedInvoice[];
@@ -117,18 +123,24 @@ export default async function InvoiceDetailPage({
           isPerson: partner?.kind === "person",
           vatCode: defaultVatCode(inv.vat_rate === null ? null : Number(inv.vat_rate)),
         },
+        lines: vatLines?.map((l) => ({
+          text: `Nettó ${formatMoney(l.net, inv.currency)} · ${vatRateText(l.rate)} · bruttó ${formatMoney(l.gross, inv.currency)}`,
+          vatCode: defaultVatCode(l.rate),
+        })),
       };
     }
   }
 
-  const vatText = inv.vat_rate === null ? "Nincs ÁFA" : Number(inv.vat_rate) === 0 ? "0% / mentes" : `${Number(inv.vat_rate)}%`;
+  const vatText = vatLines ? `Vegyes: ${vatLinesText(vatLines)}` : vatRateText(inv.vat_rate === null ? null : Number(inv.vat_rate));
   const szamlazzFields = [
     { label: "Vevő", value: inv.counterparty_name },
     { label: "Vevő adószáma", value: partner?.tax_number ?? inv.counterparty_tax_number ?? "" },
     ...(partner?.address ? [{ label: "Vevő címe", value: partner.address as string }] : []),
     { label: "Megnevezés", value: [inv.description, inv.location].filter(Boolean).join(" ") },
     { label: "Időszak", value: formatPeriod(inv.period_start, inv.period_end) },
-    { label: "Nettó egységár", value: String(Number(inv.net_amount)) },
+    ...(vatLines
+      ? vatLines.map((l, i) => ({ label: `${i + 1}. sor (${vatRateText(l.rate)})`, value: `nettó ${Number(l.net)}` }))
+      : [{ label: "Nettó egységár", value: String(Number(inv.net_amount)) }]),
     { label: "ÁFA-kulcs", value: vatText },
     { label: "Bruttó", value: formatMoney(Number(inv.gross_amount), inv.currency) },
     { label: "Teljesítés", value: formatDate(inv.fulfillment_date) },
@@ -238,8 +250,9 @@ export default async function InvoiceDetailPage({
       {/* A key miatt pipálás / kiállítás után az űrlap a friss adatokkal épül újra (különben egy
           Mentés visszaírná a régi dátumokat) */}
       <InvoiceForm
-        key={[inv.invoice_number, inv.is_planned, inv.issue_date, inv.paid_date, inv.paid_amount, inv.bank_booked_date].join("|")}
+        key={[inv.invoice_number, inv.is_planned, inv.issue_date, inv.paid_date, inv.paid_amount, inv.bank_booked_date, JSON.stringify(vatLines)].join("|")}
         invoice={inv}
+        vatLines={vatLines}
         {...options}
         defaultDirection={inv.direction}
         returnTo={backHref}

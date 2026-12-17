@@ -27,6 +27,8 @@ export type SzamlazzAuto = {
     isPerson: boolean;
     vatCode: string;
   };
+  /** Vegyes ÁFA-kulcsú tétel sorai (0059): soronként külön ÁFA-kód */
+  lines?: { text: string; vatCode: string }[];
 };
 
 /**
@@ -194,16 +196,31 @@ function AutoIssueForm({ invoiceId, back, auto }: { invoiceId: string; back: str
           Adószám{d.isPerson ? " (magánszemélynél üres)" : ""}
           <input name="tax_number" defaultValue={d.taxNumber} placeholder="12345678-1-23" className={field} />
         </label>
-        <label className="flex flex-col gap-1 text-xs text-muted">
-          ÁFA
-          <select name="vat_code" defaultValue={d.vatCode} className={field}>
-            {SZAMLAZZ_VAT_CODES.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        {auto.lines?.length ? (
+          auto.lines.map((l, i) => (
+            <label key={i} className="flex flex-col gap-1 text-xs text-muted">
+              {i + 1}. sor ÁFA — {l.text}
+              <select name={`vat_code__${i}`} defaultValue={l.vatCode} className={field}>
+                {SZAMLAZZ_VAT_CODES.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))
+        ) : (
+          <label className="flex flex-col gap-1 text-xs text-muted">
+            ÁFA
+            <select name="vat_code" defaultValue={d.vatCode} className={field}>
+              {SZAMLAZZ_VAT_CODES.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="flex flex-col gap-1 text-xs text-muted">
           Vevő e-mail-címe
           <input name="email" type="email" defaultValue={d.email} className={field} />

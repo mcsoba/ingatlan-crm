@@ -17,6 +17,7 @@ import {
   todayIso,
   NEW_PERSON,
   type Currency,
+  type VatLine,
 } from "@/lib/finance";
 
 
@@ -164,13 +165,12 @@ export async function saveInvoice(formData: FormData) {
   if (!issueDate) throw new Error("Add meg a kelte / dátum mezőt");
   await resolveNewPerson(formData, companyId, profile.agency_id);
 
-  const net = roundMoney(parseAmount(formData.get("net_amount")) ?? 0, currency);
-  const rate = vatRate(formData);
-  const computed = computeGross(net, rate, currency);
-  // A bruttó kézzel felülírható (pl. kerekítés a kapott számlán)
-  const grossInput = parseAmount(formData.get("gross_amount"));
-  const gross = grossInput !== null ? roundMoney(grossInput, currency) : computed.gross;
-  const vat = grossInput !== null ? roundMoney(gross - net, currency) : computed.vat;
+  const lines = invoiceVatLines(formData, currency);
+  const net = roundMoney(lines.reduce((s, l) => s + l.net, 0), currency);
+  const vat = roundMoney(lines.reduce((s, l) => s + l.vat, 0), currency);
+  const gross = roundMoney(lines.reduce((s, l) => s + l.gross, 0), currency);
+  // Vegyes kulcsnál a legnagyobb nettójú sor kulcsa (a régi nézetek, Számlázz-alapérték ezt látják)
+  const rate = lines.reduce((best, l) => (Math.abs(l.net) > Math.abs(best.net) ? l : best), lines[0]).rate;
   const paidAmount = parseAmount(formData.get("paid_amount"));
   const invoiceNumber = text(formData, "invoice_number");
 
@@ -211,15 +211,50 @@ export async function saveInvoice(formData: FormData) {
 
   const supabase = await createClient();
   Object.assign(payload, await linkPartnerAndLodging(supabase, counterparty, text(formData, "lodging_id"), payload));
-  if (id) {
-    const { error } = await supabase.from("finance_invoices").update(payload).eq("id", id);
-    if (error) throw error;
-  } else {
-    const { error } = await supabase.from("finance_invoices").insert({ ...payload, agency_id: profile.agency_id });
-    if (error) throw error;
+  // Sorokra bontás (0059): 2+ sornál tárolódik, egy sornál törlődik
+  const vatLines = lines.length > 1 ? lines : null;
+  const write = (p: typeof payload & { vat_lines?: VatLine[] | null }) =>
+    id
+      ? supabase.from("finance_invoices").update(p).eq("id", id)
+      : supabase.from("finance_invoices").insert({ ...p, agency_id: profile.agency_id });
+  let { error } = await write({ ...payload, vat_lines: vatLines });
+  if (error && isMissingColumn(error, "vat_lines")) {
+    // A 0059-es migráció előtt: egy sor gond nélkül menthető, több sorhoz kell az oszlop
+    if (vatLines) throw new Error("A több ÁFA-kulcsos sorokhoz futtasd le a 0059-es migrációt (Supabase SQL Editor)");
+    ({ error } = await write(payload));
   }
+  if (error) throw error;
   revalidateFinance();
   redirect(returnTo(formData, `/dashboard/finance/invoices?dir=${direction}`));
+}
+
+function isMissingColumn(error: { code?: string; message?: string }, column: string): boolean {
+  return (error.code === "42703" || error.code === "PGRST204") && (error.message ?? "").includes(column);
+}
+
+/**
+ * Az Összeg blokk sorai: `line_count` + soronként `net_amount__i`, `vat_rate__i`, `gross_amount__i`
+ * (a bruttó kézzel felülírható, pl. kerekítés a kapott számlán). Régi űrlap (sorszám nélkül): egy sor.
+ */
+function invoiceVatLines(fd: FormData, currency: Currency): VatLine[] {
+  const count = Math.min(Math.max(Number(text(fd, "line_count") ?? 0) || 0, 0), 20);
+  const keys = count ? Array.from({ length: count }, (_, i) => `__${i}`) : [""];
+  const lines: VatLine[] = [];
+  for (const k of keys) {
+    const netRaw = parseAmount(fd.get(`net_amount${k}`));
+    const grossInput = parseAmount(fd.get(`gross_amount${k}`));
+    // Teljesen üres sor (több sor közül) kimarad
+    if (count > 1 && netRaw === null && grossInput === null) continue;
+    const net = roundMoney(netRaw ?? 0, currency);
+    const rateRaw = text(fd, `vat_rate${k}`);
+    const n = rateRaw === null ? null : Number(rateRaw);
+    const rate = n !== null && Number.isFinite(n) && n >= 0 && n <= 100 ? n : null;
+    const computed = computeGross(net, rate, currency);
+    const gross = grossInput !== null ? roundMoney(grossInput, currency) : computed.gross;
+    const vat = grossInput !== null ? roundMoney(gross - net, currency) : computed.vat;
+    lines.push({ net, rate, vat, gross });
+  }
+  return lines.length ? lines : [{ net: 0, rate: null, vat: 0, gross: 0 }];
 }
 
 export async function deleteInvoice(formData: FormData) {

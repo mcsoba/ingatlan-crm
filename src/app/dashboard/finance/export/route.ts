@@ -9,7 +9,9 @@ import {
   categoryLabel,
   formatDate,
   invoiceStatus,
+  parseVatLines,
   payableAmount,
+  vatLinesText,
   statusLabel,
   todayIso,
 } from "@/lib/finance";
@@ -40,6 +42,11 @@ export async function GET(request: Request) {
     supabase.from("finance_companies").select("id, name"),
   ]);
   const companyName = new Map((companies ?? []).map((c) => [c.id as string, c.name as string]));
+  // Vegyes ÁFA-kulcsú tételek (0059) — a migráció előtt hiba, ilyenkor üres
+  const { data: lineRows, error: linesError } = await supabase.from("finance_invoices").select("id, vat_lines").not("vat_lines", "is", null);
+  const vatLinesById = new Map(
+    (linesError ? [] : (lineRows ?? [])).map((r) => [r.id as string, parseVatLines(r.vat_lines)] as const).filter(([, l]) => l !== null),
+  );
   const today = todayIso();
 
   const headers = [
@@ -68,7 +75,11 @@ export async function GET(request: Request) {
     PAYMENT_METHOD_LABELS[inv.payment_method],
     inv.currency,
     num(inv.net_amount),
-    inv.vat_rate === null ? "" : `${Number(inv.vat_rate)}%`,
+    vatLinesById.has(inv.id)
+      ? `Vegyes: ${vatLinesText(vatLinesById.get(inv.id)!)}`
+      : inv.vat_rate === null
+        ? ""
+        : `${Number(inv.vat_rate)}%`,
     num(inv.vat_amount),
     num(inv.gross_amount),
     inv.szja_withheld ? "igen" : "",

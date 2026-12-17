@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireOwnerOrAdmin } from "@/lib/agency";
-import { formatPeriod, todayIso, type InvoiceRow } from "@/lib/finance";
+import { formatPeriod, parseVatLines, todayIso, type InvoiceRow } from "@/lib/finance";
 import {
   SZAMLAZZ_VAT_CODES,
   buildInvoiceXml,
@@ -164,8 +164,11 @@ export async function issueSzamlazzInvoice(_prev: SzamlazzActionState, formData:
   if (taxNumber && !/^\d{8}-?\d-?\d{2}$/.test(taxNumber)) {
     return { status: "error", message: "A vevő adószáma helyesen: 12345678-1-23" };
   }
-  const vatCode = text(formData, "vat_code") ?? "";
-  if (!SZAMLAZZ_VAT_CODES.some((c) => c.value === vatCode)) return { status: "error", message: "Válassz ÁFA-kódot" };
+  // Vegyes ÁFA-kulcsú tétel (0059): soronként saját ÁFA-kód — a migráció előtt nincs ilyen
+  const { data: linesRow, error: linesError } = await supabase.from("finance_invoices").select("vat_lines").eq("id", id).maybeSingle();
+  const vatLines = linesError ? null : parseVatLines((linesRow as { vat_lines?: unknown } | null)?.vat_lines);
+  const vatCodes = vatLines ? vatLines.map((_, i) => text(formData, `vat_code__${i}`) ?? "") : [text(formData, "vat_code") ?? ""];
+  if (!vatCodes.every((code) => SZAMLAZZ_VAT_CODES.some((c) => c.value === code))) return { status: "error", message: "Válassz ÁFA-kódot" };
   const email = text(formData, "email");
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { status: "error", message: "Hibás e-mail-cím" };
   const isPerson = formData.get("buyer_is_person") === "1";
@@ -211,15 +214,15 @@ export async function issueSzamlazzInvoice(_prev: SzamlazzActionState, formData:
       taxNumber,
       taxSubject: buyerTaxSubject(taxNumber, isPerson),
     },
-    item: {
+    items: (vatLines ?? [{ net: Number(inv.net_amount), vat: Number(inv.vat_amount), gross: Number(inv.gross_amount) }]).map((l, i) => ({
       name: [inv.description, inv.location].filter(Boolean).join(" "),
       note: period ? `Időszak: ${period}` : null,
       unit: "db",
-      net: Number(inv.net_amount),
-      vatCode,
-      vat: Number(inv.vat_amount),
-      gross: Number(inv.gross_amount),
-    },
+      net: Number(l.net),
+      vatCode: vatCodes[i],
+      vat: Number(l.vat),
+      gross: Number(l.gross),
+    })),
   });
 
   let res: Awaited<ReturnType<typeof postToSzamlazz>>;

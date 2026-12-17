@@ -101,21 +101,41 @@ export type SzamlazzInvoiceInput = {
     taxNumber: string | null;
     taxSubject: number;
   };
-  item: {
-    name: string;
-    note: string | null;
-    unit: string;
-    net: number;
-    vatCode: string;
-    vat: number;
-    gross: number;
-  };
+  /** Számlasorok — vegyes ÁFA-kulcsnál (0059) több, kulcsonként egy */
+  items: SzamlazzItem[];
 };
+
+export type SzamlazzItem = {
+  name: string;
+  note: string | null;
+  unit: string;
+  net: number;
+  vatCode: string;
+  vat: number;
+  gross: number;
+};
+
+function itemXml(item: SzamlazzItem): string[] {
+  // Nem %-os kód (TAM, AAM): nincs ÁFA, bruttó = nettó
+  const vat = isPercentVatCode(item.vatCode) ? item.vat : 0;
+  const gross = isPercentVatCode(item.vatCode) ? item.gross : item.net;
+  return [
+    `<tetel>`,
+    el("megnevezes", item.name),
+    el("mennyiseg", "1.0"),
+    el("mennyisegiEgyseg", item.unit),
+    el("nettoEgysegar", num(item.net)),
+    el("afakulcs", item.vatCode),
+    el("nettoErtek", num(item.net)),
+    el("afaErtek", num(vat)),
+    el("bruttoErtek", num(gross)),
+    el("megjegyzes", item.note),
+    `</tetel>`,
+  ];
+}
 
 /** A számlakészítő XML (xmlszamla) — PDF-et kérünk vissza XML-válaszban (valaszVerzio=2). */
 export function buildInvoiceXml(i: SzamlazzInvoiceInput): string {
-  const vat = isPercentVatCode(i.item.vatCode) ? i.item.vat : 0;
-  const gross = isPercentVatCode(i.item.vatCode) ? i.item.gross : i.item.net;
   return [
     `<?xml version="1.0" encoding="UTF-8"?>`,
     `<xmlszamla xmlns="http://www.szamlazz.hu/xmlszamla" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.szamlazz.hu/xmlszamla https://www.szamlazz.hu/szamla/docs/xsds/agent/xmlszamla.xsd">`,
@@ -153,17 +173,7 @@ export function buildInvoiceXml(i: SzamlazzInvoiceInput): string {
     el("adoszam", i.buyer.taxNumber),
     `</vevo>`,
     `<tetelek>`,
-    `<tetel>`,
-    el("megnevezes", i.item.name),
-    el("mennyiseg", "1.0"),
-    el("mennyisegiEgyseg", i.item.unit),
-    el("nettoEgysegar", num(i.item.net)),
-    el("afakulcs", i.item.vatCode),
-    el("nettoErtek", num(i.item.net)),
-    el("afaErtek", num(vat)),
-    el("bruttoErtek", num(gross)),
-    el("megjegyzes", i.item.note),
-    `</tetel>`,
+    ...i.items.flatMap(itemXml),
     `</tetelek>`,
     `</xmlszamla>`,
   ]
