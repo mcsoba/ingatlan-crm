@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Trash2 } from "lucide-react";
+import { Check, Trash2, X } from "lucide-react";
 import { deleteUtilityBill, markUtilityBill, saveUtilityBill } from "../utility-actions";
 import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/styles";
@@ -18,7 +18,7 @@ function Field({ label, children, className = "" }: { label: string; children: R
   );
 }
 
-type Line = { consumption: string; unit: string; net: string; vat: string; gross: string };
+type Line = { key: number; kind: UtilityKind; label: string; consumption: string; unit: string; net: string; vat: string; gross: string };
 
 const num = (s: string) => {
   const n = Number(s.replace(/\s/g, "").replace(",", "."));
@@ -27,11 +27,15 @@ const num = (s: string) => {
 /** A sor bruttója: a beírt bruttó, vagy nettó + ÁFA. */
 const lineGross = (l: Line) => num(l.gross) ?? (num(l.net) !== null ? Math.round(num(l.net)! * (1 + (num(l.vat) ?? 0) / 100)) : null);
 
+let lineSeq = 0;
+const newLine = (kind: UtilityKind): Line => ({ key: ++lineSeq, kind, label: "", consumption: "", unit: UTILITY_UNITS[kind] ?? "", net: "", vat: "27", gross: "" });
+
 /**
- * Rezsi rögzítése: egy szolgáltatói számlán gyakran több közmű is érkezik (víz, gáz, áram, közös
- * költség…) — mind bejelölhető, és mindegyikhez külön fogyasztás és összeg írható. A közös adatok
- * (szállás, időszak, számlaszám, kifizetés, továbbszámlázás) egyszer kellenek; közművenként külön
- * tétel lesz belőlük. Szerkesztésnél egy tétel (egy közmű) módosul.
+ * Rezsi rögzítése: egy szolgáltatói számlán gyakran több tétel érkezik — különböző közművek (víz,
+ * gáz, áram, közös költség…), vagy ugyanabból több is (pl. több távhő-mérő több lakásra). Soronként
+ * választható a kategória, és megadható, melyik mérő / lakás; mindegyikhez külön fogyasztás és
+ * összeg. A közös adatok (szállás, időszak, számlaszám, kifizetés, továbbszámlázás) egyszer kellenek;
+ * soronként külön tétel lesz belőlük. Szerkesztésnél egy tétel módosul.
  */
 export function UtilityForm({
   companyId,
@@ -49,37 +53,40 @@ export function UtilityForm({
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const v = (x: unknown) => (x === null || x === undefined ? "" : String(x));
-  const emptyLine = (k: UtilityKind): Line => ({ consumption: "", unit: UTILITY_UNITS[k] ?? "", net: "", vat: "27", gross: "" });
-  const [selected, setSelected] = useState<UtilityKind[]>(bill ? [bill.utility] : []);
-  const [lines, setLines] = useState<Partial<Record<UtilityKind, Line>>>(
+  const [lines, setLines] = useState<Line[]>(
     bill
-      ? {
-          [bill.utility]: {
+      ? [
+          {
+            key: ++lineSeq,
+            kind: bill.utility,
+            label: v(bill.units),
             consumption: v(bill.consumption ?? bill.consumption_text),
             unit: bill.consumption_unit ?? UTILITY_UNITS[bill.utility] ?? "",
             net: v(bill.net_amount),
             vat: v(bill.vat_rate),
             gross: v(bill.gross_amount),
           },
-        }
-      : {},
+        ]
+      : [],
   );
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  const toggle = (k: UtilityKind) => {
-    if (bill) {
-      // Szerkesztésnél csak a közmű cserélhető (egy tétel)
-      setSelected([k]);
-      setLines((ls) => ({ [k]: ls[selected[0]] ?? emptyLine(k) }));
-      return;
-    }
-    setSelected((s) => (s.includes(k) ? s.filter((x) => x !== k) : [...s, k]));
-    setLines((ls) => (ls[k] ? ls : { ...ls, [k]: emptyLine(k) }));
-  };
-  const setLine = (k: UtilityKind, patch: Partial<Line>) => setLines((ls) => ({ ...ls, [k]: { ...(ls[k] ?? emptyLine(k)), ...patch } }));
-  const total = selected.reduce((t, k) => t + (lines[k] ? (lineGross(lines[k]!) ?? 0) : 0), 0);
+  const addLine = (k: UtilityKind) => setLines((ls) => [...ls, newLine(k)]);
+  const setLine = (key: number, patch: Partial<Line>) =>
+    setLines((ls) =>
+      ls.map((l) => {
+        if (l.key !== key) return l;
+        const next = { ...l, ...patch };
+        // Kategóriaváltáskor a mértékegység is igazodik, ha még az alapértelmezett volt
+        if (patch.kind && patch.kind !== l.kind && (l.unit === "" || l.unit === (UTILITY_UNITS[l.kind] ?? ""))) next.unit = UTILITY_UNITS[patch.kind] ?? "";
+        return next;
+      }),
+    );
+  const removeLine = (key: number) => setLines((ls) => ls.filter((l) => l.key !== key));
+  const total = lines.reduce((t, l) => t + (lineGross(l) ?? 0), 0);
+  const kinds = Object.keys(UTILITY_LABELS) as UtilityKind[];
 
   return (
     <form
@@ -90,13 +97,12 @@ export function UtilityForm({
           setError(null);
           setSaved(null);
           try {
-            if (!selected.length) throw new Error("Jelöld be, milyen közmű(vek) van(nak) a számlán");
+            if (!lines.length) throw new Error("Adj hozzá legalább egy sort a számlához");
             const n = await saveUtilityBill(fd);
             if (bill && cancelHref) router.push(cancelHref);
             else {
               setSaved(n > 1 ? `Rögzítve: ${n} tétel` : "Rögzítve");
-              setSelected([]);
-              setLines({});
+              setLines([]);
               for (const name of ["supplier_invoice", "rebill_invoice_number", "notes", "units"]) {
                 const el = formRef.current?.elements.namedItem(name) as HTMLInputElement | null;
                 if (el) el.value = "";
@@ -110,7 +116,7 @@ export function UtilityForm({
     >
       <input type="hidden" name="company_id" value={companyId} />
       {bill && <input type="hidden" name="id" value={bill.id} />}
-      <input type="hidden" name="utilities" value={selected.join(",")} />
+      <input type="hidden" name="line_count" value={lines.length} />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
         <Field label="Szállás" className="sm:col-span-2">
           <select name="lodging_id" defaultValue={bill?.lodging_id ?? defaultLodgingId ?? ""} className={inputClass}>
@@ -122,9 +128,11 @@ export function UtilityForm({
             ))}
           </select>
         </Field>
-        <Field label="Melyik lakások / egységek">
-          <input name="units" defaultValue={v(bill?.units)} placeholder="pl. 3. em. 14." className={inputClass} />
-        </Field>
+        {!bill && (
+          <Field label="Melyik lakások / egységek (közös)">
+            <input name="units" placeholder="ha minden sorra ugyanaz" className={inputClass} />
+          </Field>
+        )}
         <Field label="Időszak kezdete">
           <input type="date" name="period_start" defaultValue={v(bill?.period_start)} className={inputClass} />
         </Field>
@@ -137,53 +145,67 @@ export function UtilityForm({
       </div>
 
       <div className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-background/40 p-3">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-xs text-muted">{bill ? "Közmű:" : "Mi van a számlán? (több is jelölhető)"}</span>
-          {(Object.keys(UTILITY_LABELS) as UtilityKind[]).map((k) => {
-            const on = selected.includes(k);
-            return (
-              <button
-                key={k}
-                type="button"
-                onClick={() => toggle(k)}
-                className={`rounded-full border px-2.5 py-1 text-xs ${on ? "border-accent bg-accent-soft font-medium text-accent-hover" : "border-border text-muted hover:text-foreground"}`}
-              >
-                {on && "✓ "}
-                {UTILITY_LABELS[k]}
-              </button>
-            );
-          })}
-        </div>
-        {selected.length > 0 && (
+        {!bill && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-xs text-muted">Sor hozzáadása (egy kategória többször is):</span>
+            {kinds.map((k) => {
+              const n = lines.filter((l) => l.kind === k).length;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => addLine(k)}
+                  className={`rounded-full border px-2.5 py-1 text-xs ${n ? "border-accent bg-accent-soft font-medium text-accent-hover" : "border-border text-muted hover:text-foreground"}`}
+                >
+                  + {UTILITY_LABELS[k]}
+                  {n > 0 && ` (${n})`}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {lines.length > 0 && (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-sm">
+            <table className="w-full min-w-[860px] text-sm">
               <thead>
                 <tr className="text-left text-xs text-muted">
-                  <th className="py-1 pr-2 font-medium">Közmű</th>
+                  <th className="py-1 pr-2 font-medium">Kategória</th>
+                  <th className="px-2 py-1 font-medium">Mérő / lakás</th>
                   <th className="px-2 py-1 font-medium">Fogyasztás</th>
                   <th className="px-2 py-1 font-medium">Nettó (Ft)</th>
                   <th className="px-2 py-1 font-medium">ÁFA</th>
                   <th className="px-2 py-1 font-medium">Bruttó (Ft)</th>
+                  {!bill && <th />}
                 </tr>
               </thead>
               <tbody>
-                {selected.map((k) => {
-                  const l = lines[k] ?? emptyLine(k);
+                {lines.map((l, i) => {
                   const g = lineGross(l);
                   return (
-                    <tr key={k} className="border-t border-border-subtle">
-                      <td className="py-1.5 pr-2 text-xs font-medium">{UTILITY_LABELS[k]}</td>
+                    <tr key={l.key} className="border-t border-border-subtle">
+                      <td className="py-1.5 pr-2">
+                        <select name={`utility__${i}`} value={l.kind} onChange={(e) => setLine(l.key, { kind: e.target.value as UtilityKind })} className={`${inputClass} w-auto`}>
+                          {kinds.map((k) => (
+                            <option key={k} value={k}>
+                              {UTILITY_LABELS[k]}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="px-2 py-1.5">
+                        <input name={`units__${i}`} value={l.label} onChange={(e) => setLine(l.key, { label: e.target.value })} placeholder="pl. 3/14 vagy mérőszám" className={`${inputClass} w-36`} />
+                      </td>
                       <td className="px-2 py-1.5">
                         <div className="flex gap-1.5">
-                          <input name={`consumption__${k}`} value={l.consumption} onChange={(e) => setLine(k, { consumption: e.target.value })} placeholder="pl. 148 / átalány" className={`${inputClass} w-32 min-w-0`} />
-                          <input name={`consumption_unit__${k}`} value={l.unit} onChange={(e) => setLine(k, { unit: e.target.value })} placeholder="egys." className={`${inputClass} w-16 px-2`} />
+                          <input name={`consumption__${i}`} value={l.consumption} onChange={(e) => setLine(l.key, { consumption: e.target.value })} placeholder="pl. 148 / átalány" className={`${inputClass} w-28 min-w-0`} />
+                          <input name={`consumption_unit__${i}`} value={l.unit} onChange={(e) => setLine(l.key, { unit: e.target.value })} placeholder="egys." className={`${inputClass} w-16 px-2`} />
                         </div>
                       </td>
                       <td className="px-2 py-1.5">
-                        <input name={`net_amount__${k}`} inputMode="decimal" value={l.net} onChange={(e) => setLine(k, { net: e.target.value })} className={`${inputClass} w-28`} />
+                        <input name={`net_amount__${i}`} inputMode="decimal" value={l.net} onChange={(e) => setLine(l.key, { net: e.target.value })} className={`${inputClass} w-28`} />
                       </td>
                       <td className="px-2 py-1.5">
-                        <select name={`vat_rate__${k}`} value={l.vat} onChange={(e) => setLine(k, { vat: e.target.value })} className={`${inputClass} w-auto`}>
+                        <select name={`vat_rate__${i}`} value={l.vat} onChange={(e) => setLine(l.key, { vat: e.target.value })} className={`${inputClass} w-auto`}>
                           {VAT_OPTIONS.map((o) => (
                             <option key={o.value} value={o.value}>
                               {o.label}
@@ -193,25 +215,33 @@ export function UtilityForm({
                       </td>
                       <td className="px-2 py-1.5">
                         <input
-                          name={`gross_amount__${k}`}
+                          name={`gross_amount__${i}`}
                           inputMode="decimal"
                           value={l.gross}
-                          onChange={(e) => setLine(k, { gross: e.target.value })}
+                          onChange={(e) => setLine(l.key, { gross: e.target.value })}
                           placeholder={g !== null && !l.gross ? g.toLocaleString("hu-HU") : "üresen: nettó + ÁFA"}
                           className={`${inputClass} w-32`}
                         />
                       </td>
+                      {!bill && (
+                        <td className="py-1.5 pl-1">
+                          <button type="button" title="Sor törlése" onClick={() => removeLine(l.key)} className="rounded p-1 text-muted hover:bg-danger/10 hover:text-danger">
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}
               </tbody>
-              {selected.length > 1 && (
+              {lines.length > 1 && (
                 <tfoot>
                   <tr className="border-t border-border text-xs">
-                    <td colSpan={4} className="py-1.5 pr-2 text-right text-muted">
+                    <td colSpan={5} className="py-1.5 pr-2 text-right text-muted">
                       A számla bruttó összesen:
                     </td>
                     <td className="px-2 py-1.5 font-semibold tabular-nums">{total.toLocaleString("hu-HU")} Ft</td>
+                    <td />
                   </tr>
                 </tfoot>
               )}
@@ -252,8 +282,8 @@ export function UtilityForm({
               Mégse
             </Button>
           )}
-          <Button type="submit" disabled={isPending || !selected.length}>
-            {isPending ? "Mentés…" : bill ? "Módosítás mentése" : selected.length > 1 ? `${selected.length} rezsi-tétel rögzítése` : "Rezsi-tétel rögzítése"}
+          <Button type="submit" disabled={isPending || !lines.length}>
+            {isPending ? "Mentés…" : bill ? "Módosítás mentése" : lines.length > 1 ? `${lines.length} rezsi-tétel rögzítése` : "Rezsi-tétel rögzítése"}
           </Button>
         </div>
       </div>

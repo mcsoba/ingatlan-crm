@@ -13,11 +13,11 @@ const date = (fd: FormData, k: string) => (DATE_RE.test(str(fd, k)) ? str(fd, k)
 const revalidate = () => revalidatePath("/dashboard/finance", "layout");
 
 /**
- * Rezsi-tétel(ek) felvétele / módosítása. Egy szolgáltatói számlán több közmű is lehet: a
- * `utilities` mező (vesszővel) sorolja fel őket, közművenként `consumption__<közmű>`,
- * `net_amount__<közmű>` … mezőkkel — mindegyikből külön tétel lesz, közös fejadatokkal.
- * Az `id` mezővel egy meglévő tételt módosít (ilyenkor egy közmű adható meg).
- * Visszaadja a mentett tételek számát.
+ * Rezsi-tétel(ek) felvétele / módosítása. Egy szolgáltatói számlán több sor lehet, akár azonos
+ * kategóriából is (pl. három távhő-mérő három lakásra): a `line_count` mező adja a sorok számát,
+ * soronként `utility__<i>`, `units__<i>`, `consumption__<i>`, `net_amount__<i>` … mezőkkel —
+ * mindegyikből külön tétel lesz, közös fejadatokkal. Az `id` mezővel egy meglévő tételt módosít
+ * (ilyenkor egy sor adható meg). Visszaadja a mentett tételek számát.
  */
 export async function saveUtilityBill(formData: FormData): Promise<number> {
   const profile = await requireOwnerOrAdmin();
@@ -26,17 +26,13 @@ export async function saveUtilityBill(formData: FormData): Promise<number> {
   const lodgingId = str(formData, "lodging_id") || null;
   if (!UUID_RE.test(companyId)) throw new Error("Válaszd ki a céget");
   if (lodgingId && !UUID_RE.test(lodgingId)) throw new Error("Érvénytelen szállás");
-  // Régi (egy közműves) űrlap: „utility” mező, utótag nélküli összegmezők
-  const list = str(formData, "utilities") ? str(formData, "utilities").split(",") : [str(formData, "utility")];
-  const utilities = [...new Set(list.map((u) => u.trim()).filter(Boolean))] as UtilityKind[];
-  if (!utilities.length) throw new Error("Jelöld be, milyen közmű(vek) van(nak) a számlán");
-  for (const u of utilities) if (!(u in UTILITY_LABELS)) throw new Error("Ismeretlen közmű: " + u);
-  if (UUID_RE.test(id) && utilities.length !== 1) throw new Error("Szerkesztésnél egy közmű adható meg");
+  const count = Number(str(formData, "line_count"));
+  if (!Number.isInteger(count) || count < 1 || count > 50) throw new Error("Adj hozzá legalább egy sort a számlához");
+  if (UUID_RE.test(id) && count !== 1) throw new Error("Szerkesztésnél egy sor adható meg");
   const start = date(formData, "period_start");
   const end = date(formData, "period_end");
   if (start && end && end < start) throw new Error("Az időszak vége nem lehet a kezdete előtt");
-  const multi = str(formData, "utilities") !== "";
-  const field = (k: string, u: UtilityKind) => (multi ? `${k}__${u}` : k);
+  const commonUnits = str(formData, "units") || null;
 
   const common = {
     agency_id: profile.agency_id,
@@ -49,24 +45,28 @@ export async function saveUtilityBill(formData: FormData): Promise<number> {
     rebill_invoice_number: str(formData, "rebill_invoice_number") || null,
     rebill_paid_date: date(formData, "rebill_paid_date"),
     not_rebilled: str(formData, "not_rebilled") === "on",
-    units: str(formData, "units") || null,
     notes: str(formData, "notes") || null,
     updated_at: new Date().toISOString(),
   };
-  const rows = utilities.map((utility) => {
-    const net = parseAmount(formData.get(field("net_amount", utility)));
-    const rawVat = str(formData, field("vat_rate", utility));
+  const rows = Array.from({ length: count }, (_, i) => {
+    const f = (k: string) => `${k}__${i}`;
+    const utility = str(formData, f("utility")) as UtilityKind;
+    if (!(utility in UTILITY_LABELS)) throw new Error(`${i + 1}. sor: válassz kategóriát`);
+    const label = `${i + 1}. sor (${UTILITY_LABELS[utility]})`;
+    const net = parseAmount(formData.get(f("net_amount")));
+    const rawVat = str(formData, f("vat_rate"));
     const vat = rawVat === "" ? null : Number(rawVat);
-    let gross = parseAmount(formData.get(field("gross_amount", utility)));
+    let gross = parseAmount(formData.get(f("gross_amount")));
     if (gross === null && net !== null) gross = Math.round(net * (1 + (vat ?? 0) / 100));
-    if (gross === null && net === null) throw new Error(`Add meg az összeget: ${UTILITY_LABELS[utility]} (nettó vagy bruttó)`);
-    const rawConsumption = str(formData, field("consumption", utility));
+    if (gross === null && net === null) throw new Error(`Add meg az összeget: ${label} (nettó vagy bruttó)`);
+    const rawConsumption = str(formData, f("consumption"));
     const consumption = parseAmount(rawConsumption);
     return {
       ...common,
       utility,
+      units: str(formData, f("units")) || commonUnits,
       consumption,
-      consumption_unit: str(formData, field("consumption_unit", utility)) || null,
+      consumption_unit: str(formData, f("consumption_unit")) || null,
       consumption_text: consumption === null ? rawConsumption || null : null,
       net_amount: net,
       vat_rate: vat,
