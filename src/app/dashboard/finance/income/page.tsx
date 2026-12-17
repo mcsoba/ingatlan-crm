@@ -350,7 +350,7 @@ export default async function IncomePage({
                           </Link>
                         </div>
                       )}
-                      {cancelled && <div className="text-[11px] text-muted">sztornózva</div>}
+                      {cancelled && <div className="text-[11px] text-muted">{extras.irrelevant.has(i.id) ? "nem releváns" : "sztornózva"}</div>}
                     </td>
                     <td className="whitespace-nowrap px-2 py-2 text-xs tabular-nums">
                       {i.invoice_number ? (

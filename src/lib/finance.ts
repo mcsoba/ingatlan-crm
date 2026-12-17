@@ -7,7 +7,7 @@ export type DocType = "invoice" | "proforma" | "none";
 export type PaymentMethod = "transfer" | "card" | "cash";
 export type Currency = "HUF" | "EUR";
 export type Frequency = "monthly" | "bimonthly" | "quarterly" | "yearly" | "once";
-export type InvoiceStatus = "planned" | "open" | "partial" | "overdue" | "paid" | "done" | "cancelled";
+export type InvoiceStatus = "planned" | "open" | "partial" | "overdue" | "paid" | "done" | "cancelled" | "irrelevant";
 
 export const DIRECTION_LABELS: Record<Direction, string> = {
   out: "Kimenő (bevétel)",
@@ -374,13 +374,14 @@ export function formatPeriod(start: string | null, end: string | null): string {
 // ---------- státusz ----------
 
 /** A sztornó-kapcsolatok / részletfizetések (lib/finance-extras) — opcionális, nélküle a régi működés. */
-export type StatusExtras = { cancelled: Set<string>; paidSoFar: Map<string, number> };
+export type StatusExtras = { cancelled: Set<string>; paidSoFar: Map<string, number>; irrelevant?: Set<string> };
 
 export function invoiceStatus(
   inv: Pick<InvoiceRow, "is_planned" | "paid_date" | "bank_booked_date" | "payment_method" | "due_date"> & { id?: string },
   today = todayIso(),
   extras?: StatusExtras,
 ): InvoiceStatus {
+  if (inv.id && extras?.irrelevant?.has(inv.id)) return "irrelevant";
   if (inv.id && extras?.cancelled.has(inv.id)) return "cancelled";
   if (inv.is_planned) return "planned";
   if (inv.paid_date) {
@@ -408,6 +409,8 @@ export function statusLabel(status: InvoiceStatus, direction: Direction): string
       return "Részben fizetve";
     case "cancelled":
       return "Sztornózva";
+    case "irrelevant":
+      return "Nem releváns";
   }
 }
 
@@ -419,6 +422,7 @@ export const STATUS_VARIANT: Record<InvoiceStatus, "neutral" | "accent" | "succe
   done: "success",
   partial: "warning",
   cancelled: "neutral",
+  irrelevant: "neutral",
 };
 
 // ---------- számla-törzs időszakai ----------

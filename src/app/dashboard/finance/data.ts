@@ -22,11 +22,12 @@ export const STATUS_FILTERS: { value: string; label: string }[] = [
   { value: "done", label: "Rendezve" },
   { value: "partial", label: "Részben fizetve" },
   { value: "cancelled", label: "Sztornózva" },
+  { value: "irrelevant", label: "Nem releváns" },
 ];
 
 function matchesStatus(status: InvoiceStatus, filter: string): boolean {
   if (!filter) return true;
-  if (filter === "todo") return status !== "done" && status !== "cancelled";
+  if (filter === "todo") return status !== "done" && status !== "cancelled" && status !== "irrelevant";
   if (filter === "open") return status === "open" || status === "partial";
   return status === filter;
 }

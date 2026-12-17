@@ -498,7 +498,7 @@ export default async function ExpensesPage({
                           </Link>
                         </div>
                       )}
-                      {cancelled && <div className="text-[11px] text-muted">sztornózva</div>}
+                      {cancelled && <div className="text-[11px] text-muted">{extras.irrelevant.has(e.id) ? "nem releváns" : "sztornózva"}</div>}
                     </td>
                     <td className="px-2 py-2 text-xs">{companyName.get(e.company_id)}</td>
                     <td className="px-2 py-2 text-xs">{categoryLabel(e.category)}</td>

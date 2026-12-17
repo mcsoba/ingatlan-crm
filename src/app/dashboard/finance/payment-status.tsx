@@ -1,9 +1,9 @@
-import { Check, Landmark, Undo2, X } from "lucide-react";
+import { Ban, Check, Landmark, Undo2, X } from "lucide-react";
 import { markInvoice } from "./actions";
 import { inputClass } from "@/components/ui/styles";
 import { formatDate, formatMoney, payableAmount, settledAmount, type InvoiceRow } from "@/lib/finance";
 
-export function UndoButton({ id, action, label }: { id: string; action: "undo_paid" | "undo_booked"; label: string }) {
+export function UndoButton({ id, action, label }: { id: string; action: "undo_paid" | "undo_booked" | "undo_irrelevant"; label: string }) {
   return (
     <form action={markInvoice}>
       <input type="hidden" name="id" value={id} />
@@ -14,6 +14,24 @@ export function UndoButton({ id, action, label }: { id: string; action: "undo_pa
       >
         <Undo2 className="h-3.5 w-3.5" />
         {label}
+      </button>
+    </form>
+  );
+}
+
+/** „Nem releváns” jelölés: a tétel információként marad, de soha nem lesz kifizetve (nem jelez, kimarad az összegekből). */
+export function IrrelevantButton({ id }: { id: string }) {
+  return (
+    <form action={markInvoice}>
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="action" value="irrelevant" />
+      <button
+        type="submit"
+        title="Információként a rendszerben marad, de soha nem lesz kifizetve: nem jelez lejártként, és kimarad minden összegből"
+        className="inline-flex items-center gap-1 rounded-md border border-border bg-surface px-2.5 py-1.5 text-xs text-muted hover:border-foreground hover:text-foreground"
+      >
+        <Ban className="h-3.5 w-3.5" />
+        Nem releváns (soha nem lesz kifizetve)
       </button>
     </form>
   );

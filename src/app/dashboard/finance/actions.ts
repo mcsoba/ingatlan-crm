@@ -241,6 +241,7 @@ export async function deleteInvoice(formData: FormData) {
  * - booked: banki könyvelés dátuma (ha még nincs kifizetés, azt is beírja)
  * - issued: számlaszám megadásával a tervezett tétel kiállított lesz
  * - undo_paid / undo_booked: visszavonás
+ * - irrelevant / undo_irrelevant: „nem releváns” jelölés (0058) — információ, soha nem lesz kifizetve
  */
 export async function markInvoice(formData: FormData) {
   await requireOwnerOrAdmin();
@@ -284,6 +285,12 @@ export async function markInvoice(formData: FormData) {
       break;
     case "undo_booked":
       update = { bank_booked_date: null };
+      break;
+    case "irrelevant":
+      update = { not_relevant: true };
+      break;
+    case "undo_irrelevant":
+      update = { not_relevant: false };
       break;
     default:
       return;

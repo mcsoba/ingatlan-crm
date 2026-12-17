@@ -67,6 +67,7 @@ export async function GET(request: Request) {
       admin
         .from("finance_invoices")
         .select("agency_id, direction, is_planned, issue_date, due_date")
+        .eq("not_relevant", false)
         .is("paid_date", null)
         .or(`and(is_planned.eq.true,direction.eq.out,issue_date.lte.${today}),and(is_planned.eq.false,due_date.lt.${today})`)
         .limit(5000),

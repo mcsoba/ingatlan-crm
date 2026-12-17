@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Check, Repeat } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { deleteInvoice } from "../../actions";
-import { PaymentStatus, UndoButton } from "../../payment-status";
+import { IrrelevantButton, PaymentStatus, UndoButton } from "../../payment-status";
 import { loadFormOptions } from "../../data";
 import { InvoiceForm } from "../../invoice-form";
 import { SzamlazzPanel, type SzamlazzAuto } from "../../szamlazz-panel";
@@ -53,10 +53,12 @@ export default async function InvoiceDetailPage({
   const today = todayIso();
   // Sztornó-kapcsolat és részletfizetés (0050) — a migráció előtt ezek a lekérdezések hibát adnak, ilyenkor nincs panel
   const LINKED = "id, invoice_number, issue_date, gross_amount, description";
-  const [payRes, selfRes, byRes] = await Promise.all([
+  const [payRes, selfRes, byRes, irrRes] = await Promise.all([
     supabase.from("finance_payments").select("id, paid_date, amount, payment_method, note").eq("invoice_id", id).order("paid_date"),
     supabase.from("finance_invoices").select("corrects_invoice_id").eq("id", id).maybeSingle(),
     supabase.from("finance_invoices").select(LINKED).eq("corrects_invoice_id", id).order("issue_date"),
+    // „nem releváns” jelölés (0058) — a migráció előtt hiba, ilyenkor nincs jelölés
+    supabase.from("finance_invoices").select("not_relevant").eq("id", id).maybeSingle(),
   ]);
   const extrasReady = !payRes.error && !selfRes.error;
   const payments = (payRes.data ?? []) as PaymentRow[];
@@ -72,7 +74,13 @@ export default async function InvoiceDetailPage({
   // Sztornózott eredeti; a sztornó maga csak rendezve lezárt (kifizetett eredetinél nyitott: visszajár a pénz)
   const cancelled = correctedBy.some((c) => Number(c.gross_amount) < 0) || (Boolean(correctsId) && (gross === 0 || (gross < 0 && Boolean(inv.paid_date))));
   const paidSoFar = payments.reduce((s, p) => s + Number(p.amount), 0);
-  const status = invoiceStatus(inv, today, { cancelled: new Set(cancelled ? [inv.id] : []), paidSoFar: new Map([[inv.id, paidSoFar]]) });
+  const irrelevantReady = !irrRes.error;
+  const irrelevant = irrelevantReady && Boolean((irrRes.data as { not_relevant?: boolean } | null)?.not_relevant);
+  const status = invoiceStatus(inv, today, {
+    cancelled: new Set(cancelled ? [inv.id] : []),
+    paidSoFar: new Map([[inv.id, paidSoFar]]),
+    irrelevant: new Set(irrelevant ? [inv.id] : []),
+  });
   const { data: partner } = inv.partner_id
     ? await supabase.from("finance_partners").select("kind, tax_number, address, contact_email").eq("id", inv.partner_id).maybeSingle()
     : { data: null };
@@ -150,19 +158,36 @@ export default async function InvoiceDetailPage({
         </p>
       )}
 
-      {/* Lezárt sztornó-pár: csak a tény (a nyitott sztornónál a fizetési kártya „Visszajár…” szöveggel látszik) */}
-      {cancelled ? (
+      {irrelevant ? (
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-background px-4 py-3 text-sm text-muted">
           <span className="flex-1">
-            <strong className="text-foreground">Sztornózva</strong> — az eredeti és a sztornó kiegyenlíti egymást, nyitott fizetés nincs.
+            <strong className="text-foreground">Nem releváns</strong> — információként a rendszerben marad, de nem lesz kifizetve: nem jelez
+            lejártként, és kimarad minden összegből.
           </span>
-          {gross < 0 && inv.paid_date && <UndoButton id={inv.id} action="undo_paid" label="Rendezés visszavonása" />}
+          <UndoButton id={inv.id} action="undo_irrelevant" label="Jelölés visszavonása" />
         </div>
       ) : (
-        <PaymentStatus inv={inv} today={today} />
+        <>
+          {/* Lezárt sztornó-pár: csak a tény (a nyitott sztornónál a fizetési kártya „Visszajár…” szöveggel látszik) */}
+          {cancelled ? (
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-background px-4 py-3 text-sm text-muted">
+              <span className="flex-1">
+                <strong className="text-foreground">Sztornózva</strong> — az eredeti és a sztornó kiegyenlíti egymást, nyitott fizetés nincs.
+              </span>
+              {gross < 0 && inv.paid_date && <UndoButton id={inv.id} action="undo_paid" label="Rendezés visszavonása" />}
+            </div>
+          ) : (
+            <PaymentStatus inv={inv} today={today} />
+          )}
+          {irrelevantReady && !cancelled && !inv.paid_date && !(inv.is_planned && inv.direction === "out") && (
+            <div className="flex justify-end">
+              <IrrelevantButton id={inv.id} />
+            </div>
+          )}
+        </>
       )}
 
-      {extrasReady && !(inv.is_planned && inv.direction === "out") && !cancelled && gross > 0 && (
+      {extrasReady && !irrelevant && !(inv.is_planned && inv.direction === "out") && !cancelled && gross > 0 && (
         <PaymentsPanel
           invoiceId={inv.id}
           payable={payableAmount(inv)}
