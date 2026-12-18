@@ -18,7 +18,7 @@ function Field({ label, children, className = "" }: { label: string; children: R
   );
 }
 
-type Line = { key: number; kind: UtilityKind; label: string; consumption: string; unit: string; net: string; vat: string; gross: string };
+type Line = { key: number; kind: UtilityKind; label: string; invoice: string; consumption: string; unit: string; net: string; vat: string; gross: string };
 
 const num = (s: string) => {
   const n = Number(s.replace(/\s/g, "").replace(",", "."));
@@ -28,14 +28,15 @@ const num = (s: string) => {
 const lineGross = (l: Line) => num(l.gross) ?? (num(l.net) !== null ? Math.round(num(l.net)! * (1 + (num(l.vat) ?? 0) / 100)) : null);
 
 let lineSeq = 0;
-const newLine = (kind: UtilityKind): Line => ({ key: ++lineSeq, kind, label: "", consumption: "", unit: UTILITY_UNITS[kind] ?? "", net: "", vat: "27", gross: "" });
+const newLine = (kind: UtilityKind): Line => ({ key: ++lineSeq, kind, label: "", invoice: "", consumption: "", unit: UTILITY_UNITS[kind] ?? "", net: "", vat: "27", gross: "" });
 
 /**
  * Rezsi rögzítése: egy szolgáltatói számlán gyakran több tétel érkezik — különböző közművek (víz,
  * gáz, áram, közös költség…), vagy ugyanabból több is (pl. több távhő-mérő több lakásra). Soronként
  * választható a kategória, és megadható, melyik mérő / lakás; mindegyikhez külön fogyasztás és
  * összeg. A közös adatok (szállás, időszak, számlaszám, kifizetés, továbbszámlázás) egyszer kellenek;
- * soronként külön tétel lesz belőlük. Szerkesztésnél egy tétel módosul.
+ * soronként külön tétel lesz belőlük. Ha egy számlán belül a sorok külön számlaszámon vannak (több befizetés),
+ * soronként is megadható a számlaszám. Szerkesztésnél egy tétel módosul.
  */
 export function UtilityForm({
   companyId,
@@ -60,6 +61,7 @@ export function UtilityForm({
             key: ++lineSeq,
             kind: bill.utility,
             label: v(bill.units),
+            invoice: v(bill.supplier_invoice),
             consumption: v(bill.consumption ?? bill.consumption_text),
             unit: bill.consumption_unit ?? UTILITY_UNITS[bill.utility] ?? "",
             net: v(bill.net_amount),
@@ -139,9 +141,11 @@ export function UtilityForm({
         <Field label="Időszak vége">
           <input type="date" name="period_end" defaultValue={v(bill?.period_end)} className={inputClass} />
         </Field>
-        <Field label="Szolgáltatói számla száma">
-          <input name="supplier_invoice" defaultValue={v(bill?.supplier_invoice)} className={inputClass} />
-        </Field>
+        {!bill && (
+          <Field label="Szolgáltatói számla száma (közös)">
+            <input name="supplier_invoice" placeholder="ha minden sorra ugyanaz" className={inputClass} />
+          </Field>
+        )}
       </div>
 
       <div className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-background/40 p-3">
@@ -166,11 +170,12 @@ export function UtilityForm({
         )}
         {lines.length > 0 && (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[860px] text-sm">
+            <table className="w-full min-w-[1000px] text-sm">
               <thead>
                 <tr className="text-left text-xs text-muted">
                   <th className="py-1 pr-2 font-medium">Kategória</th>
                   <th className="px-2 py-1 font-medium">Mérő / lakás</th>
+                  <th className="px-2 py-1 font-medium">Számlaszám</th>
                   <th className="px-2 py-1 font-medium">Fogyasztás</th>
                   <th className="px-2 py-1 font-medium">Nettó (Ft)</th>
                   <th className="px-2 py-1 font-medium">ÁFA</th>
@@ -194,6 +199,15 @@ export function UtilityForm({
                       </td>
                       <td className="px-2 py-1.5">
                         <input name={`units__${i}`} value={l.label} onChange={(e) => setLine(l.key, { label: e.target.value })} placeholder="pl. 3/14 vagy mérőszám" className={`${inputClass} w-36`} />
+                      </td>
+                      <td className="px-2 py-1.5">
+                        <input
+                          name={`supplier_invoice__${i}`}
+                          value={l.invoice}
+                          onChange={(e) => setLine(l.key, { invoice: e.target.value })}
+                          placeholder={bill ? "" : "üresen: a közös"}
+                          className={`${inputClass} w-36`}
+                        />
                       </td>
                       <td className="px-2 py-1.5">
                         <div className="flex gap-1.5">
@@ -237,7 +251,7 @@ export function UtilityForm({
               {lines.length > 1 && (
                 <tfoot>
                   <tr className="border-t border-border text-xs">
-                    <td colSpan={5} className="py-1.5 pr-2 text-right text-muted">
+                    <td colSpan={6} className="py-1.5 pr-2 text-right text-muted">
                       A számla bruttó összesen:
                     </td>
                     <td className="px-2 py-1.5 font-semibold tabular-nums">{total.toLocaleString("hu-HU")} Ft</td>

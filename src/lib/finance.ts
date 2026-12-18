@@ -648,7 +648,7 @@ export function daysUntil(dateIso: string | null, today = todayIso()): number | 
 
 // ---------- bér, járulék, adók (0047) ----------
 
-export type PayrollKind = "wage" | "efo" | "car_tax" | "szja" | "szocho" | "tb" | "other_tax";
+export type PayrollKind = "wage" | "efo" | "car_tax" | "szja" | "szocho" | "tb" | "vat" | "tao" | "other_tax";
 
 /** A havi bérlista sorai: munkabér munkatársanként, alatta a cég havi adói / járulékai. */
 export const PAYROLL_TAX_KINDS: { kind: Exclude<PayrollKind, "wage">; label: string; hint: string }[] = [
@@ -657,6 +657,8 @@ export const PAYROLL_TAX_KINDS: { kind: Exclude<PayrollKind, "wage">; label: str
   { kind: "szja", label: "SZJA", hint: "bérek + bérleti díjakból levont SZJA" },
   { kind: "szocho", label: "Szocho", hint: "szociális hozzájárulási adó" },
   { kind: "tb", label: "TB járulék", hint: "társadalombiztosítási járulék" },
+  { kind: "vat", label: "ÁFA", hint: "befizetendő ÁFA (havi / negyedéves bevallás)" },
+  { kind: "tao", label: "TAO (társasági adó)", hint: "előleg vagy éves befizetés" },
   { kind: "other_tax", label: "Egyéb adó / járulék", hint: "pl. iparűzési adó, KATA" },
 ];
 
@@ -667,10 +669,10 @@ export const PAYROLL_KIND_LABELS: Record<PayrollKind, string> = {
 
 export const PAYROLL_KINDS = Object.keys(PAYROLL_KIND_LABELS) as PayrollKind[];
 
-/** Bér a tárgyhót követő hó 10-ig, adók / járulékok a tárgyhót követő hó 12-ig (NAV). */
+/** Bér a tárgyhót követő hó 10-ig, ÁFA / TAO 20-ig, a többi adó / járulék 12-ig (NAV). Átírható. */
 export function payrollDueDate(kind: PayrollKind, month: string): string {
   const next = addMonths(`${month}-01`, 1).slice(0, 7);
-  return `${next}-${kind === "wage" ? "10" : "12"}`;
+  return `${next}-${kind === "wage" ? "10" : kind === "vat" || kind === "tao" ? "20" : "12"}`;
 }
 
 export type PayrollRow = {

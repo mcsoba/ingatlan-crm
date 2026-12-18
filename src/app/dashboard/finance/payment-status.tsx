@@ -37,6 +37,27 @@ export function IrrelevantButton({ id }: { id: string }) {
   );
 }
 
+/**
+ * Kis „nem releváns” kapcsoló a listák soraiba: a tétel információként marad, de soha nem lesz kifizetve
+ * (nem jelez lejártként, kimarad az összegekből). Jelölt tételnél visszavonás.
+ */
+export function IrrelevantMini({ id, irrelevant }: { id: string; irrelevant: boolean }) {
+  return (
+    <form action={markInvoice} className="inline">
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="action" value={irrelevant ? "undo_irrelevant" : "irrelevant"} />
+      <button
+        type="submit"
+        title={irrelevant ? "„Nem releváns” jelölés visszavonása" : "Nem releváns: információként marad, de soha nem lesz kifizetve — nem jelez, kimarad az összegekből"}
+        className="mt-0.5 inline-flex items-center gap-1 rounded px-1 py-0.5 text-[11px] text-muted-subtle hover:bg-surface hover:text-foreground"
+      >
+        {irrelevant ? <Undo2 className="h-3 w-3" /> : <Ban className="h-3 w-3" />}
+        {irrelevant ? "visszavonás" : "nem releváns"}
+      </button>
+    </form>
+  );
+}
+
 function MarkForm({ id, action, label, today }: { id: string; action: "paid" | "booked"; label: string; today: string }) {
   return (
     <form action={markInvoice} className="flex flex-wrap items-center gap-2">

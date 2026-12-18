@@ -108,6 +108,9 @@ export async function savePayrollMonth(formData: FormData) {
     const { error: writeError } = current
       ? await supabase.from("finance_invoices").update(payload).eq("id", current.id)
       : await supabase.from("finance_invoices").insert({ ...payload, agency_id: profile.agency_id });
+    if (writeError?.code === "23514" && (kind === "vat" || kind === "tao")) {
+      throw new Error("Az ÁFA / TAO sorokhoz futtasd le a 0060-as migrációt (Supabase SQL Editor)");
+    }
     if (writeError) throw writeError;
   }
 

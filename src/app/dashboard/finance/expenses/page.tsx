@@ -11,6 +11,7 @@ import { loadInvoiceExtras } from "@/lib/finance-extras";
 import { loadFormOptions } from "../data";
 import { QuickExpenseForm } from "./quick-expense-form";
 import { deleteInvoiceRow } from "../actions";
+import { IrrelevantMini } from "../payment-status";
 import { RowDelete } from "../row-delete";
 import { SortableTable } from "@/components/ui/sortable-table";
 import { PageHeader } from "@/components/ui/page-header";
@@ -506,8 +507,15 @@ export default async function ExpensesPage({
                       {PAYMENT_METHOD_LABELS[e.payment_method]}
                       {e.paid_date ? (
                         <div className="font-medium text-success">✓ kifizetve {formatDate(e.paid_date)}</div>
+                      ) : extras.irrelevant.has(e.id) ? (
+                        <div>
+                          <IrrelevantMini id={e.id} irrelevant />
+                        </div>
                       ) : (
-                        <div className="font-medium text-danger">✗ nincs kifizetve</div>
+                        <>
+                          <div className="font-medium text-danger">✗ nincs kifizetve</div>
+                          {!cancelled && <IrrelevantMini id={e.id} irrelevant={false} />}
+                        </>
                       )}
                     </td>
                     <td className="px-2 py-2 text-xs">

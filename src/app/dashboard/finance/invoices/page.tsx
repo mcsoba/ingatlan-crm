@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { generateDueInvoices } from "@/lib/finance-server";
 import { getSelectedCompanyId, listCompanies } from "@/lib/companies";
 import { deleteInvoiceRow, markInvoice } from "../actions";
+import { IrrelevantMini } from "../payment-status";
 import { RowDelete } from "../row-delete";
 import { SortableTable } from "@/components/ui/sortable-table";
 import { STATUS_FILTERS, loadInvoices, type InvoiceFilters } from "../data";
@@ -49,12 +50,17 @@ function TickCell({
   action,
   label,
   exempt,
+  irrelevant,
+  cancelled,
 }: {
   inv: InvoiceRow;
   value: string | null;
   action: "paid" | "booked";
   label: string;
   exempt?: boolean;
+  /** Csak a „Fizetve” cellánál: „nem releváns” jelölés / sztornó */
+  irrelevant?: boolean;
+  cancelled?: boolean;
 }) {
   if (value) {
     return (
@@ -81,6 +87,16 @@ function TickCell({
     );
   }
   if ((inv.is_planned && inv.direction === "out") || exempt) return <td className="px-2 py-2 text-muted-subtle">—</td>;
+  if (irrelevant) {
+    return (
+      <td className="whitespace-nowrap px-2 py-1.5 text-xs text-muted">
+        nem releváns
+        <div>
+          <IrrelevantMini id={inv.id} irrelevant />
+        </div>
+      </td>
+    );
+  }
   return (
     <td className="bg-danger-soft/60 px-2 py-1.5">
       <form action={markInvoice}>
@@ -95,6 +111,7 @@ function TickCell({
           {label}
         </button>
       </form>
+      {action === "paid" && !cancelled && <IrrelevantMini id={inv.id} irrelevant={false} />}
     </td>
   );
 }
@@ -310,7 +327,7 @@ export default async function FinanceInvoicesPage({
                     <td className={`whitespace-nowrap px-2 py-2 tabular-nums ${status === "overdue" ? "font-medium text-danger" : ""}`}>
                       {formatDate(inv.due_date)}
                     </td>
-                    <TickCell inv={inv} value={inv.paid_date} action="paid" label="Fizetve" />
+                    <TickCell inv={inv} value={inv.paid_date} action="paid" label="Fizetve" irrelevant={extras.irrelevant.has(inv.id)} cancelled={extras.cancelled.has(inv.id)} />
                     <TickCell inv={inv} value={inv.bank_booked_date} action="booked" label="Könyvelve" exempt={inv.payment_method === "cash"} />
                     <td className="whitespace-nowrap px-2 py-2 text-xs">{PAYMENT_METHOD_LABELS[inv.payment_method]}</td>
                     <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums">

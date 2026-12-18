@@ -10,6 +10,7 @@ import { loadInvoiceExtras } from "@/lib/finance-extras";
 import { loadFormOptions } from "../data";
 import { QuickIncomeForm } from "./quick-income-form";
 import { deleteInvoiceRow } from "../actions";
+import { IrrelevantMini } from "../payment-status";
 import { RowDelete } from "../row-delete";
 import { SortableTable } from "@/components/ui/sortable-table";
 import { PageHeader } from "@/components/ui/page-header";
@@ -372,10 +373,19 @@ export default async function IncomePage({
                         </Link>
                       ) : i.paid_date ? (
                         <span className="font-medium text-success">✓ megérkezett {formatDate(i.paid_date)}</span>
+                      ) : extras.irrelevant.has(i.id) ? (
+                        <IrrelevantMini id={i.id} irrelevant />
                       ) : (
-                        <span className={`font-medium ${late ? "text-danger" : "text-muted"}`}>
-                          {late ? `✗ lejárt (${formatDate(i.due_date)})` : `várjuk ${i.due_date ? formatDate(i.due_date) : ""}`}
-                        </span>
+                        <>
+                          <span className={`font-medium ${late && !cancelled ? "text-danger" : "text-muted"}`}>
+                            {late ? `✗ lejárt (${formatDate(i.due_date)})` : `várjuk ${i.due_date ? formatDate(i.due_date) : ""}`}
+                          </span>
+                          {!cancelled && (
+                            <div>
+                              <IrrelevantMini id={i.id} irrelevant={false} />
+                            </div>
+                          )}
+                        </>
                       )}
                       <div className="text-muted">{PAYMENT_METHOD_LABELS[i.payment_method]}</div>
                     </td>

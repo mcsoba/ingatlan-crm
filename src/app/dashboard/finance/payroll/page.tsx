@@ -220,7 +220,7 @@ export default async function PayrollPage({
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Bér és adók"
-        description="Havi bérlista cégenként: munkabér munkatársanként, alatta a cég adói és járulékai (EFO, cégautó adó, SZJA, szocho, TB). Minden sor pénzügyi tétel lesz — megjelenik az áttekintésben és a havi pénzmozgásban."
+        description="Havi bérlista cégenként: munkabér munkatársanként, alatta a cég adói és járulékai (EFO, cégautó adó, SZJA, szocho, TB, ÁFA, TAO). Minden sor pénzügyi tétel lesz — megjelenik az áttekintésben és a havi pénzmozgásban."
       />
 
       <div className="flex flex-wrap items-center gap-2">
