@@ -51,7 +51,9 @@ export function QuickExpenseForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
-  const [paid, setPaid] = useState(true);
+  // Fizetés állapota: kifizetve / még nincs / nem releváns (soha nem lesz kifizetve)
+  const [payState, setPayState] = useState<"yes" | "no" | "irrelevant">("yes");
+  const paid = payState === "yes";
   const [method, setMethod] = useState("card");
   const [companyId, setCompanyId] = useState(defaultCompanyId ?? companies[0]?.id ?? "");
   const companyPeople = people.filter((p) => p.company_id === companyId);
@@ -200,12 +202,13 @@ export function QuickExpenseForm({
           <Field label="Fizetés állapota">
             <select
               name="paid"
-              value={paid ? "yes" : "no"}
-              onChange={(e) => setPaid(e.target.value === "yes")}
-              className={`${inputClass} ${paid ? "text-success" : "text-danger"}`}
+              value={payState}
+              onChange={(e) => setPayState(e.target.value as "yes" | "no" | "irrelevant")}
+              className={`${inputClass} ${paid ? "text-success" : payState === "no" ? "text-danger" : "text-muted"}`}
             >
               <option value="yes">✓ Ki van fizetve</option>
               <option value="no">✗ Még nincs kifizetve</option>
+              <option value="irrelevant">— Nem releváns (soha nem lesz kifizetve)</option>
             </select>
           </Field>
           {paid ? (

@@ -61,5 +61,5 @@ export const UTILITY_STATE_LABELS: Record<UtilityState, string> = {
   to_rebill: "Továbbszámlázandó",
   rebilled_open: "Kiszámlázva, a bérlő még nem fizette",
   done: "Rendezve",
-  not_rebilled: "Nem számlázzuk tovább",
+  not_rebilled: "Nem releváns — nem számlázzuk tovább, a bérlő nem fizeti",
 };

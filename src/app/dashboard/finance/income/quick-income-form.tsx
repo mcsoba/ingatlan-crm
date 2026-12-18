@@ -43,7 +43,9 @@ export function QuickIncomeForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
-  const [received, setReceived] = useState(true);
+  // Megérkezett / várjuk / nem releváns (soha nem lesz kifizetve)
+  const [payState, setPayState] = useState<"yes" | "no" | "irrelevant">("yes");
+  const received = payState === "yes";
   const [companyId, setCompanyId] = useState(defaultCompanyId ?? companies[0]?.id ?? "");
   const [category, setCategory] = useState<string>("rent");
   const companyPeople = people.filter((p) => p.company_id === companyId && !p.end_date);
@@ -157,12 +159,13 @@ export function QuickIncomeForm({
           <Field label="Megérkezett?">
             <select
               name="received"
-              value={received ? "yes" : "no"}
-              onChange={(e) => setReceived(e.target.value === "yes")}
-              className={`${inputClass} ${received ? "text-success" : "text-danger"}`}
+              value={payState}
+              onChange={(e) => setPayState(e.target.value as "yes" | "no" | "irrelevant")}
+              className={`${inputClass} ${received ? "text-success" : payState === "no" ? "text-danger" : "text-muted"}`}
             >
               <option value="yes">✓ Igen, megkaptuk</option>
               <option value="no">✗ Még nem, várjuk</option>
+              <option value="irrelevant">— Nem releváns (soha nem lesz kifizetve)</option>
             </select>
           </Field>
           {received ? (

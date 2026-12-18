@@ -206,6 +206,8 @@ export async function saveInvoice(formData: FormData) {
     notes: text(formData, "notes"),
     // Opcionális személy (tag, tulajdonos, munkatárs) — csak ha az űrlapon szerepel a mező
     ...(formData.has("person_id") ? { person_id: text(formData, "person_id") } : {}),
+    // „Nem releváns” pipa (0058) — csak ha az űrlapon szerepel
+    ...(formData.has("not_relevant_field") ? { not_relevant: formData.get("not_relevant") === "on" } : {}),
     updated_at: new Date().toISOString(),
   };
 
@@ -388,6 +390,7 @@ export async function createQuickExpense(formData: FormData): Promise<string> {
       gross_amount: amount,
       notes: text(formData, "notes"),
       person_id: text(formData, "person_id"),
+      ...(paidValue === "irrelevant" ? { not_relevant: true } : {}),
       // Pénztár: készpénzes fizetésnél ki fizette (csak ha megadták — a 0049 migráció előtt a mező nem létezik)
       ...(method === "cash" && text(formData, "cash_person_id") ? { cash_person_id: text(formData, "cash_person_id") } : {}),
     })
@@ -416,7 +419,8 @@ export async function createQuickIncome(formData: FormData): Promise<string> {
   if (!counterparty) throw new Error("Írd be, kinek szól (ki fizet)");
   await resolveNewPerson(formData, companyId, profile.agency_id);
   const { net, rate, vat, gross: amount } = quickAmounts(formData, currency);
-  const received = text(formData, "received") !== "no";
+  const receivedValue = text(formData, "received");
+  const received = receivedValue !== "no" && receivedValue !== "irrelevant";
   const invoiceNumber = text(formData, "invoice_number");
 
   const category = oneOf(text(formData, "category"), INCOME_ENTRY_CATEGORY_VALUES, "other");
@@ -448,6 +452,7 @@ export async function createQuickIncome(formData: FormData): Promise<string> {
       gross_amount: amount,
       notes: text(formData, "notes"),
       person_id: text(formData, "person_id"),
+      ...(receivedValue === "irrelevant" ? { not_relevant: true } : {}),
     })
     .select("id")
     .single();

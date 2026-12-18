@@ -281,7 +281,7 @@ export function UtilityForm({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <label className="flex items-center gap-2 text-xs text-muted">
           <input type="checkbox" name="not_rebilled" defaultChecked={bill?.not_rebilled ?? false} />
-          Nem számlázzuk tovább (pl. a bérleti díj tartalmazza)
+          Nem releváns — nem számlázzuk tovább, a bérlő nem fizeti (pl. a bérleti díj tartalmazza)
         </label>
         <div className="flex items-center gap-3">
           {saved && (
@@ -319,7 +319,27 @@ export function RebillControl({ bill }: { bill: Pick<UtilityBill, "id" | "rebill
         setError(e instanceof Error ? e.message : "Nem sikerült");
       }
     });
-  if (bill.not_rebilled) return <span className="text-xs text-muted">nem számlázzuk tovább</span>;
+  const irrelevantButton = (
+    <button
+      type="button"
+      disabled={isPending}
+      onClick={() => run(() => markUtilityBill(bill.id, "irrelevant"))}
+      title="Nem releváns: nem számlázzuk tovább, és a bérlőtől sem várjuk a fizetést"
+      className="w-fit text-[11px] text-muted-subtle hover:text-foreground"
+    >
+      nem releváns
+    </button>
+  );
+  if (bill.not_rebilled)
+    return (
+      <span className="flex flex-col gap-0.5 text-xs text-muted">
+        {bill.rebill_invoice_number && <span className="tabular-nums">{bill.rebill_invoice_number}</span>}
+        <button type="button" disabled={isPending} onClick={() => run(() => markUtilityBill(bill.id, "undo_irrelevant"))} className="w-fit text-[11px] hover:text-foreground" title="A jelölés visszavonása">
+          ↺ visszavonás
+        </button>
+        {error && <span className="text-danger">{error}</span>}
+      </span>
+    );
   if (!bill.rebill_invoice_number)
     return (
       <span className="flex items-center gap-1">
@@ -327,6 +347,7 @@ export function RebillControl({ bill }: { bill: Pick<UtilityBill, "id" | "rebill
         <button type="button" disabled={isPending || !nr.trim()} onClick={() => run(() => markUtilityBill(bill.id, "rebilled", nr))} className="rounded bg-accent-soft px-1.5 py-0.5 text-xs font-medium text-accent-hover disabled:opacity-50">
           Kiszámláztuk
         </button>
+        {irrelevantButton}
         {error && <span className="text-xs text-danger">{error}</span>}
       </span>
     );
@@ -342,6 +363,7 @@ export function RebillControl({ bill }: { bill: Pick<UtilityBill, "id" | "rebill
           A bérlő kifizette (ma)
         </button>
       )}
+      {!bill.rebill_paid_date && irrelevantButton}
       {error && <span className="text-danger">{error}</span>}
     </span>
   );

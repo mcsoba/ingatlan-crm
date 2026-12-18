@@ -31,7 +31,7 @@ const STATE_TONE: Record<UtilityState, string> = {
 export default async function UtilitiesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ company?: string; lodging?: string; utility?: string; state?: string; year?: string; edit?: string }>;
+  searchParams: Promise<{ company?: string; lodging?: string; utility?: string; state?: string; year?: string; q?: string; edit?: string }>;
 }) {
   const sp = await searchParams;
   const companies = await listCompanies();
@@ -42,7 +42,9 @@ export default async function UtilitiesPage({
   const utilityFilter = sp.utility && sp.utility in UTILITY_LABELS ? (sp.utility as UtilityKind) : "";
   const stateFilter = sp.state && sp.state in UTILITY_STATE_LABELS ? (sp.state as UtilityState) : "";
   const year = /^\d{4}$/.test(sp.year ?? "") ? sp.year! : "";
-  const listHref = `/dashboard/finance/utilities?${new URLSearchParams(Object.entries({ company: companyId, lodging: lodgingFilter, utility: utilityFilter, state: stateFilter, year }).filter(([, v]) => v))}`;
+  // Számlaszám-keresés (szolgáltatói vagy továbbszámlázó számla); a PostgREST-szűrő miatt írásjelek nélkül
+  const search = (sp.q ?? "").replace(/[^\p{L}\p{N}\-\/]/gu, "").trim().slice(0, 60);
+  const listHref = `/dashboard/finance/utilities?${new URLSearchParams(Object.entries({ company: companyId, lodging: lodgingFilter, utility: utilityFilter, state: stateFilter, year, q: search }).filter(([, v]) => v))}`;
 
   const supabase = await createClient();
   const [billRes, { data: lodgingRows }] = await Promise.all([
@@ -51,6 +53,7 @@ export default async function UtilitiesPage({
       if (lodgingFilter) q = q.eq("lodging_id", lodgingFilter);
       if (utilityFilter) q = q.eq("utility", utilityFilter);
       if (year) q = q.gte("period_start", `${year}-01-01`).lte("period_start", `${year}-12-31`);
+      if (search) q = q.or(`supplier_invoice.ilike.*${search}*,rebill_invoice_number.ilike.*${search}*`);
       return q;
     }),
     supabase.from("finance_lodgings").select("id, address").eq("company_id", companyId).order("address"),
@@ -151,7 +154,8 @@ export default async function UtilitiesPage({
             </option>
           ))}
         </select>
-        {(lodgingFilter || utilityFilter || stateFilter || year) && (
+        <input name="q" defaultValue={search} placeholder="Számlaszám…" className={`${inputClass} w-44 py-1.5`} />
+        {(lodgingFilter || utilityFilter || stateFilter || year || search) && (
           <Link href={`/dashboard/finance/utilities?company=${companyId}`} className="text-xs text-muted hover:text-foreground">
             Szűrők törlése
           </Link>

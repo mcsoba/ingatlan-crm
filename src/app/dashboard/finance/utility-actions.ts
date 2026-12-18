@@ -94,7 +94,7 @@ export async function deleteUtilityBill(id: string) {
 }
 
 /** Gyors jelölés a listából: továbbszámlázva (számlaszám) / a bérlő kifizette (ma) / visszavonás. */
-export async function markUtilityBill(id: string, action: "rebilled" | "tenant_paid" | "undo_paid", invoiceNumber?: string) {
+export async function markUtilityBill(id: string, action: "rebilled" | "tenant_paid" | "undo_paid" | "irrelevant" | "undo_irrelevant", invoiceNumber?: string) {
   await requireOwnerOrAdmin();
   if (!UUID_RE.test(id)) return;
   const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
@@ -103,7 +103,9 @@ export async function markUtilityBill(id: string, action: "rebilled" | "tenant_p
     if (!nr) throw new Error("Írd be a továbbszámlázó számla számát");
     update.rebill_invoice_number = nr;
     update.not_rebilled = false;
-  } else if (action === "tenant_paid") update.rebill_paid_date = todayIso();
+  } else if (action === "irrelevant") update.not_rebilled = true;
+  else if (action === "undo_irrelevant") update.not_rebilled = false;
+  else if (action === "tenant_paid") update.rebill_paid_date = todayIso();
   else update.rebill_paid_date = null;
   const supabase = await createClient();
   const { error } = await supabase.from("finance_utility_bills").update(update).eq("id", id);

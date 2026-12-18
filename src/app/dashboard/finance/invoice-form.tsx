@@ -75,6 +75,7 @@ export function InvoiceForm({
   lodgings = [],
   people = [],
   vatLines = null,
+  notRelevant = false,
   defaultDirection,
   defaultCompanyId,
   returnTo,
@@ -87,6 +88,8 @@ export function InvoiceForm({
   people?: PersonOption[];
   /** Vegyes ÁFA-kulcsú számla sorai (0059) — szerkesztéskor */
   vatLines?: VatLine[] | null;
+  /** „Nem releváns” jelölés (0058) */
+  notRelevant?: boolean;
   defaultDirection: Direction;
   defaultCompanyId?: string;
   returnTo: string;
@@ -359,6 +362,14 @@ export function InvoiceForm({
             <input type="date" name="bank_booked_date" defaultValue={invoice?.bank_booked_date ?? ""} className={inputClass} />
           </Field>
         </div>
+        <input type="hidden" name="not_relevant_field" value="1" />
+        <label className="flex items-start gap-2 text-sm text-foreground">
+          <input type="checkbox" name="not_relevant" defaultChecked={notRelevant} className="mt-0.5" />
+          <span>
+            Nem releváns — soha nem lesz kifizetve
+            <span className="block text-xs text-muted">Információként a rendszerben marad, de nem jelez lejártként, és kimarad minden összegből.</span>
+          </span>
+        </label>
         <Field label="Megjegyzés">
           <textarea name="notes" rows={2} defaultValue={invoice?.notes ?? ""} className={inputClass} />
         </Field>
