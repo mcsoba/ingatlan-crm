@@ -527,6 +527,18 @@ export async function saveSchedule(formData: FormData) {
       .update(firstPeriod ? { ...payload, next_period_start: nextPeriod } : payload)
       .eq("id", id);
     if (error) throw error;
+    // Lezárt törzs (szerződés vége): a vége utáni, még ki nem állított / ki nem fizetett tervezett tételek törlődnek
+    if (endDate) {
+      const { error: cleanupError } = await supabase
+        .from("finance_invoices")
+        .delete()
+        .eq("schedule_id", id)
+        .eq("is_planned", true)
+        .is("invoice_number", null)
+        .is("paid_date", null)
+        .gt("period_start", endDate);
+      if (cleanupError) throw cleanupError;
+    }
     // A törzs személye a belőle már elkészült tételekre is rákerül (a bértételek kivételével)
     if (formData.has("person_id")) {
       const { error: personError } = await supabase

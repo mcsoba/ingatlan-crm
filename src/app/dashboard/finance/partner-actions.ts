@@ -183,6 +183,21 @@ export async function saveLodging(formData: FormData) {
     // A szálláshoz kötött törzsek és még ki nem állított tételek címe kövesse a módosítást
     await supabase.from("finance_schedules").update({ location: address }).eq("lodging_id", id);
     await supabase.from("finance_invoices").update({ location: address }).eq("lodging_id", id).eq("is_planned", true);
+    // Megszűnt / lejáró szerződés: a bérleti törzs is ott álljon le, a vége utáni tervezett tételek törlődnek
+    for (const [direction, end] of [["in", leaseEnd], ["out", subEnd]] as const) {
+      if (!end) continue;
+      const { data: schedules } = await supabase
+        .from("finance_schedules")
+        .select("id, end_date")
+        .eq("lodging_id", id)
+        .eq("direction", direction)
+        .eq("category", "rent");
+      const ids = (schedules ?? []).filter((s) => !s.end_date || s.end_date > end).map((s) => s.id as string);
+      if (!ids.length) continue;
+      const { error: endError } = await supabase.from("finance_schedules").update({ end_date: end }).in("id", ids);
+      if (endError) throw endError;
+      await removePlannedAfter(supabase, ids, end);
+    }
   } else {
     const { data, error } = await supabase
       .from("finance_lodgings")
@@ -205,6 +220,19 @@ export async function deleteLodging(formData: FormData) {
   if (error) throw error;
   revalidate();
   redirect("/dashboard/finance/lodgings");
+}
+
+/** A törzs vége utáni, még ki nem állított és ki nem fizetett tervezett tételek törlése. */
+async function removePlannedAfter(supabase: Supabase, scheduleIds: string[], end: string) {
+  const { error } = await supabase
+    .from("finance_invoices")
+    .delete()
+    .in("schedule_id", scheduleIds)
+    .eq("is_planned", true)
+    .is("invoice_number", null)
+    .is("paid_date", null)
+    .gt("period_start", end);
+  if (error) throw error;
 }
 
 async function loadLodgingWithPartners(supabase: Supabase, id: string) {
