@@ -67,6 +67,8 @@ export async function saveUtilityBill(formData: FormData): Promise<number> {
       units: str(formData, f("units")) || commonUnits,
       // Soronkénti számlaszám (több befizetés egy rögzítésben); üresen a közös
       supplier_invoice: str(formData, f("supplier_invoice")) || common.supplier_invoice,
+      // Soronként is jelölhető, hogy ezt a sort nem számlázzuk tovább
+      not_rebilled: common.not_rebilled || str(formData, f("not_rebilled")) === "on",
       consumption,
       consumption_unit: str(formData, f("consumption_unit")) || null,
       consumption_text: consumption === null ? rawConsumption || null : null,

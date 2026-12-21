@@ -18,7 +18,7 @@ function Field({ label, children, className = "" }: { label: string; children: R
   );
 }
 
-type Line = { key: number; kind: UtilityKind; label: string; invoice: string; consumption: string; unit: string; net: string; vat: string; gross: string };
+type Line = { key: number; kind: UtilityKind; label: string; invoice: string; consumption: string; unit: string; net: string; vat: string; gross: string; noRebill: boolean };
 
 const num = (s: string) => {
   const n = Number(s.replace(/\s/g, "").replace(",", "."));
@@ -28,7 +28,7 @@ const num = (s: string) => {
 const lineGross = (l: Line) => num(l.gross) ?? (num(l.net) !== null ? Math.round(num(l.net)! * (1 + (num(l.vat) ?? 0) / 100)) : null);
 
 let lineSeq = 0;
-const newLine = (kind: UtilityKind): Line => ({ key: ++lineSeq, kind, label: "", invoice: "", consumption: "", unit: UTILITY_UNITS[kind] ?? "", net: "", vat: "27", gross: "" });
+const newLine = (kind: UtilityKind): Line => ({ key: ++lineSeq, kind, label: "", invoice: "", consumption: "", unit: UTILITY_UNITS[kind] ?? "", net: "", vat: "27", gross: "", noRebill: false });
 
 /**
  * Rezsi rögzítése: egy szolgáltatói számlán gyakran több tétel érkezik — különböző közművek (víz,
@@ -62,6 +62,7 @@ export function UtilityForm({
             kind: bill.utility,
             label: v(bill.units),
             invoice: v(bill.supplier_invoice),
+            noRebill: bill.not_rebilled,
             consumption: v(bill.consumption ?? bill.consumption_text),
             unit: bill.consumption_unit ?? UTILITY_UNITS[bill.utility] ?? "",
             net: v(bill.net_amount),
@@ -88,6 +89,7 @@ export function UtilityForm({
     );
   const removeLine = (key: number) => setLines((ls) => ls.filter((l) => l.key !== key));
   const total = lines.reduce((t, l) => t + (lineGross(l) ?? 0), 0);
+  const rebillTotal = lines.reduce((t, l) => t + (l.noRebill ? 0 : (lineGross(l) ?? 0)), 0);
   const kinds = Object.keys(UTILITY_LABELS) as UtilityKind[];
 
   return (
@@ -170,7 +172,7 @@ export function UtilityForm({
         )}
         {lines.length > 0 && (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1000px] text-sm">
+            <table className="w-full min-w-[1100px] text-sm">
               <thead>
                 <tr className="text-left text-xs text-muted">
                   <th className="py-1 pr-2 font-medium">Kategória</th>
@@ -180,6 +182,11 @@ export function UtilityForm({
                   <th className="px-2 py-1 font-medium">Nettó (Ft)</th>
                   <th className="px-2 py-1 font-medium">ÁFA</th>
                   <th className="px-2 py-1 font-medium">Bruttó (Ft)</th>
+                  {!bill && (
+                    <th className="px-2 py-1 font-medium" title="Ezt a sort nem számlázzuk tovább a bérlőnek (pl. a bérleti díj tartalmazza)">
+                      Nem számlázzuk tovább
+                    </th>
+                  )}
                   {!bill && <th />}
                 </tr>
               </thead>
@@ -238,6 +245,18 @@ export function UtilityForm({
                         />
                       </td>
                       {!bill && (
+                        <td className="px-2 py-1.5 text-center">
+                          <input
+                            type="checkbox"
+                            name={`not_rebilled__${i}`}
+                            checked={l.noRebill}
+                            onChange={(e) => setLine(l.key, { noRebill: e.target.checked })}
+                            aria-label={`${i + 1}. sor: nem számlázzuk tovább`}
+                            className="h-4 w-4"
+                          />
+                        </td>
+                      )}
+                      {!bill && (
                         <td className="py-1.5 pl-1">
                           <button type="button" title="Sor törlése" onClick={() => removeLine(l.key)} className="rounded p-1 text-muted hover:bg-danger/10 hover:text-danger">
                             <X className="h-3.5 w-3.5" />
@@ -254,7 +273,11 @@ export function UtilityForm({
                     <td colSpan={6} className="py-1.5 pr-2 text-right text-muted">
                       A számla bruttó összesen:
                     </td>
-                    <td className="px-2 py-1.5 font-semibold tabular-nums">{total.toLocaleString("hu-HU")} Ft</td>
+                    <td className="px-2 py-1.5 font-semibold tabular-nums">
+                      {total.toLocaleString("hu-HU")} Ft
+                      {rebillTotal !== total && <div className="font-normal text-muted">továbbszámlázandó: {rebillTotal.toLocaleString("hu-HU")} Ft</div>}
+                    </td>
+                    <td />
                     <td />
                   </tr>
                 </tfoot>
@@ -281,7 +304,7 @@ export function UtilityForm({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <label className="flex items-center gap-2 text-xs text-muted">
           <input type="checkbox" name="not_rebilled" defaultChecked={bill?.not_rebilled ?? false} />
-          Nem releváns — nem számlázzuk tovább, a bérlő nem fizeti (pl. a bérleti díj tartalmazza)
+          {bill ? "Nem releváns — nem számlázzuk tovább, a bérlő nem fizeti (pl. a bérleti díj tartalmazza)" : "Egyik sort sem számlázzuk tovább (nem releváns, a bérlő nem fizeti) — soronként a táblázatban is jelölhető"}
         </label>
         <div className="flex items-center gap-3">
           {saved && (
